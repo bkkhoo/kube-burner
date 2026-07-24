@@ -55,7 +55,7 @@ jobs:
     waitWhenFinished: false      # do not wait for workload to be running/completed before moving to next iteration
     podWait: false               # do not wait for workload to be running/completed when all iteration are completed
     maxWaitTimeout: 30m
-    cleanup: false               # do not clean up teh resources, the config has jobs to do that
+    cleanup: false               # do not clean up the resources, the config has jobs to do that
     jobPause: 1s
     objects:
       - objectTemplate: templates/openshift-scale/service-account.yaml
@@ -81,6 +81,26 @@ jobs:
       - objectTemplate: templates/openshift-scale/user-defined-network.yaml
         replicas: 1
 
+  # create pods in a separate job
+  # openshift might not be able to determine the current usage of the specified resources (limits.cpu, limits.memory, pods, requests.cpu, requests.memory) for the just created ResourceQuota
+  - name: create-pods
+    jobIterations: {{ $numberOfNamespaces }}
+    jobType: create
+    preLoadImages: false
+    qps: {{ $qps }}
+    burst: {{ $burst }}
+    namespacedIterations: true
+    namespace: {{ $baseNamespace }}
+    verifyObjects: true
+    waitWhenFinished: true
+    podWait: true
+    maxWaitTimeout: 30m
+    cleanup: false               # do not clean up the resources, the config has jobs to do that
+    jobPause: 1s
+    objects:
+      - objectTemplate: templates/openshift-scale/pod.yaml
+        replicas: 3
+
   # create deployments, but limit the number of deployments to $runPodNamespaces of namespaces
   - name: create-deployments
     jobIterations: {{ $runPodNamespaces }}
@@ -94,7 +114,7 @@ jobs:
     waitWhenFinished: true
     podWait: true
     maxWaitTimeout: 30m
-    cleanup: false               # do not clean up teh resources, the config has jobs to do that
+    cleanup: false               # do not clean up the resources, the config has jobs to do that
     jobPause: 1s
     objects:
       - objectTemplate: templates/openshift-scale/deployment.yaml
@@ -119,7 +139,7 @@ jobs:
       duration: {{ $churnDuration }}
       delay: 1s
       cycles: 99999999
-    cleanup: false               # do not clean up teh resources, the config has jobs to do that
+    cleanup: false               # do not clean up the resources, the config has jobs to do that
     jobPause: 1s
     objects:
       - objectTemplate: templates/openshift-scale/service-account.yaml
@@ -187,6 +207,9 @@ jobs:
       - apiVersion: k8s.ovn.org/v1
         kind: UserDefinedNetwork
         labelSelector: { kube-burner.io/job: create-resources }
+      - apiVersion: v1
+        kind: Pod
+        labelSelector: { kube-burner.io/job: create-pods }
       - apiVersion: apps/v1
         kind: Deployment
         labelSelector: { kube-burner.io/job: create-deployments }
@@ -299,6 +322,15 @@ jobs:
           apiVersion: k8s.ovn.org/v1
           kind: UserDefinedNetwork
           value: dummy-user-defined-network
+      - apiVersion: v1
+        kind: Pod
+        labelSelector: { kube-burner.io/job: create-pods }
+        patchType: "application/apply-patch+yaml"
+        objectTemplate: templates/openshift-scale/patch.yaml
+        inputVars:
+          apiVersion: v1
+          kind: Pod
+          value: dummy-pod
       - apiVersion: apps/v1
         kind: Deployment
         labelSelector: { kube-burner.io/job: create-deployments }
@@ -372,6 +404,11 @@ jobs:
         labelSelector: { kube-burner.io/job: create-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
+      - apiVersion: v1
+        kind: Pod
+        labelSelector: { kube-burner.io/job: create-pods }
+        patchType: "application/json-patch+json"
+        objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: apps/v1
         kind: Deployment
         labelSelector: { kube-burner.io/job: create-deployments }
@@ -390,6 +427,9 @@ jobs:
       - apiVersion: apps/v1
         kind: Deployment
         labelSelector: { kube-burner-job: create-deployments }
+      - apiVersion: v1
+        kind: Pod
+        labelSelector: { kube-burner.io/job: create-pods }
       - apiVersion: v1
         kind: ServiceAccount
         labelSelector: { kube-burner.io/job: create-resources }

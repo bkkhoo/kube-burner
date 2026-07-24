@@ -13,8 +13,9 @@ The link:./openshift-scale-config.yaml[kube-burner config] performs the followin
   ** 1 ResourceQuota.
   ** 1 NetworkPolicy.
   ** 1 UserDefinedNetwork.
+  ** 3 naked Pods.
 - creates 5 deployments with 1 replica for up to 20 namespaces.
-- optionally, churn resources:
+- optionally, churn resources (when environment variable `KB_BURST=true`) for `KB_CHURN_DURATION` (default 30m):
   ** creates additional `KB_NUM_NAMESPACES` of namespaces with the same number of resources per namespace.
   ** churns (delete and recreate) `KB_CHURN_PERCENT` percent (default 20) of the namespaces for `KB_CHURN_DURATION` (default 30m).
 - gets/reads details of the resources created.
@@ -86,7 +87,7 @@ Optional environment variables:
 [source,bash]
 ----
 export KB_BASE_NAMESPACE=zz-test
-export KB_NUM_NAMESPACES=50
+export KB_NUM_NAMESPACES=100
 export KB_QPS=200
 export KB_BURST=200
 export KB_CHURN=false

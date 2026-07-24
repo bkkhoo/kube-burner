@@ -25,4 +25,4 @@ spec:
       seccompProfile:
         type: RuntimeDefault
   restartPolicy: Always
-  serviceAccountName: z-artificial-{{ .Replica }}
+  serviceAccountName: zz-artificial-{{ .Replica }}

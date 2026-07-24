@@ -7,7 +7,7 @@ spec:
   limits:
     - type: Container
       min:
-        cpu: 100m
+        cpu: 50m
         memory: 64Mi
       max:
         cpu: "1"
@@ -16,6 +16,6 @@ spec:
         cpu: 200m
         memory: 256Mi
       defaultRequest:
-        cpu: 100m
-        memory: 128Mi
+        cpu: 50m
+        memory: 64Mi
 ...
