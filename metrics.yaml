@@ -1,0 +1,155 @@
+# api server
+# - query: sum(irate(apiserver_request_total{}[2m])) by (verb,resource,subresource,apiserver,component,code) > 0
+- query: sum(irate(apiserver_request_total{}[2m])) by (verb) > 0
+  metricName: APIRequestRate
+
+# - query: sum(increase(apiserver_request_total{}[5m])) by (verb,resource,subresource,apiserver,component,code) > 0
+- query: sum(increase(apiserver_request_total{}[5m])) by (verb) > 0
+  metricName: APIRequestCount
+
+# - query: histogram_quantile(0.99, sum(rate(apiserver_request_duration_seconds_bucket{verb=~"LIST|GET", subresource!="log"}[2m])) by (verb,resource,subresource,component,apiserver,le)) > 0
+- query: histogram_quantile(0.99, sum(rate(apiserver_request_duration_seconds_bucket{verb=~"LIST|GET|WATCH", subresource!="log"}[2m])) by (verb,le)) > 0
+  metricName: API99thReadRequestLatency
+
+# - query: histogram_quantile(0.99, sum(rate(apiserver_request_duration_seconds_bucket{verb=~"POST|PUT|PATCH|DELETE", subresource!="log"}[2m])) by (verb,resource,subresource,component,apiserver,le)) > 0
+- query: histogram_quantile(0.99, sum(rate(apiserver_request_duration_seconds_bucket{verb=~"POST|PUT|PATCH|DELETE", subresource!="log"}[2m])) by (verb,le)) > 0
+  metricName: API99thWriteRequestLatency
+
+
+histogram_quantile(0.99, sum by(le, service, verb) (rate(rest_client_request_duration_seconds_bucket{job="kubelet"}[1m])))
+
+# cluster metrics
+- query: sum(kube_pod_resource_request{resource="cpu",node=~"app-.*"})
+  metricName: workersCpuRequest
+
+- query: sum(kube_pod_resource_limit{resource="cpu",node=~"app-.*"})
+  metricName: workersCpuLimit
+
+- query: sum(kube_pod_resource_request{resource="memory",node=~"app-.*"})
+  metricName: workersMemoryRequest
+
+- query: sum(kube_pod_resource_limit{resource="memory",node=~"app-.*"})
+  metricName: workersMemoryLimit
+
+- query: sum(machine_cpu_cores{node=~"app-.*"})
+  metricName: workersCpuCapacity
+
+- query: sum(machine_memory_bytes{node=~"app-.*"})
+  metricName: workersMemoryCapacity
+
+# - query: sum(irate(node_cpu_seconds_total[5m])) by (mode,instance) > 1
+- query: sum(irate(node_cpu_seconds_total[2m])) by (mode) > 1
+  metricName: nodeCpuUsage
+
+# - query: sum(node_memory_MemAvailable_bytes) by (instance) > 0
+- query: sum(node_memory_MemAvailable_bytes) > 0
+  metricName: nodeMemoryAvailable
+
+# - query: sum(node_memory_Active_bytes) by (instance) > 0
+- query: sum(node_memory_Active_bytes) > 0
+  metricName: nodeMemoryActive
+
+# vm metrics
+- query: sum(count by (name,namespace)(kubevirt_vm_error_status_last_transition_timestamp_seconds + kubevirt_vm_migrating_status_last_transition_timestamp_seconds + kubevirt_vm_non_running_status_last_transition_timestamp_seconds + kubevirt_vm_running_status_last_transition_timestamp_seconds + kubevirt_vm_starting_status_last_transition_timestamp_seconds))
+  metricName: vmCount
+
+- query: sum(cnv:vmi_status_running:count) by (node)
+  metricName: vmPerNode
+
+- query: count(kubevirt_vmi_vcpu_wait_seconds)
+  metricName: vmVcpuUsage
+
+- query: cluster:vmi_request_cpu_cores:sum
+  metricName: virtLauncherCpuRequest
+
+- query: sum(kubevirt_vmi_filesystem_used_bytes)
+  metricName: vmFsUsedBytes
+
+- query: sum(kubevirt_vmi_memory_available_bytes - kubevirt_vmi_memory_usable_bytes)
+  metricName: vmMemoryUsage
+
+- query: node_memory_MemAvailable_bytes{instance=~"app-.*"}
+  metricName: workersMemoryUsage
+
+- query: sum(kubevirt_vmi_memory_domain_bytes_total{})
+  metricName: vmTotalAllocatedMemory
+
+# vm migration
+# - query: kubevirt_migrate_vmi_scheduling_count
+#   metricName: schedulingMigrationche
+
+# - query: kubevirt_migrate_vmi_running_count
+#   metricName: runningMigration
+
+# - query: kubevirt_migrate_vmi_pending_count
+#   metricName: pendingMigration
+
+# - query: kubevirt_migrate_vmi_failed
+#   metricName: FailedMigration
+
+#sum(sum_over_time(kubevirt_migrate_vmi_data_processed_bytes[5m]))
+#count(sum_over_time(kubevirt_migrate_vmi_data_processed_bytes[5m]))
+
+
+# persistent volume metrics
+- query: count(kube_persistentvolume_info)
+  metricName: pvCount
+
+- query: count(kube_persistentvolumeclaim_info)
+  metricName: pvcCount
+
+- query: sum(kube_persistentvolume_capacity_bytes)
+  metricName: pvTotalBytes
+
+- query: sum(kube_persistentvolumeclaim_resource_requests_storage_bytes)
+  metricName: pvcTotalBytes
+
+# kubevirt_cdi_datavolume_pending
+
+
+# network traffic
+# sum(rate(node_network_transmit_bytes_total{instance="app-12-r1.namvmcgtd001d.ecs.dyn.nsroot.net"}[5m])*8/1024/1024)
+# sum(rate(node_network_receive_bytes_total{instance="app-12-r1.namvmcgtd001d.ecs.dyn.nsroot.net"}[5m])*8/1024/1024)
+# sum(rate(kubevirt_vmi_network_transmit_bytes_total{namespace=~'vm-test.*'}[5m])*8/1024/1024) BY (name, namespace)
+# sum(rate(kubevirt_vmi_network_receive_bytes_total{namespace=~'vm-test.*'}[5m])*8/1024/1024) BY (name, namespace)
+
+# watch/connect to apiserver
+# sum(apiserver_longrunning_requests{apiserver="kube-apiserver"}) by (instance)
+
+
+# number of nodes with > 4 cpu and > 32gib memory
+# count(
+#   (sum(kube_node_status_allocatable{resource="cpu"}) by (node,ocp_cluster) unless on (node,ocp_cluster) (kube_node_spec_unschedulable==1)) -
+#     (sum(kube_pod_resource_request{resource="cpu"}) by (node,ocp_cluster) unless on (node,ocp_cluster) (kube_node_spec_unschedulable==1))
+#     > 4
+#   and
+#   (sum(kube_node_status_allocatable{resource="memory"} / 1024 / 1024 / 1024) by (node,ocp_cluster) unless on (node,ocp_cluster) (kube_node_spec_unschedulable==1)) -
+#     (sum(kube_pod_resource_request{resource="memory"} / 1024 / 1024 / 1024) by (node,ocp_cluster) unless on (node,ocp_cluster) (kube_node_spec_unschedulable==1))
+#     > 32
+# ) by (ocp_cluster)
+
+# node cpu cores usage
+# instance:node_cpu:rate:sum{instance='app-13-r1.namvmcgtd001d.ecs.dyn.nsroot.net'}
+
+# node cpu usage
+# sum(rate(container_cpu_usage_seconds_total{node="app-13-r1.namvmcgtd001d.ecs.dyn.nsroot.net",id="/"}[1m])) / sum(machine_cpu_cores{node="app-13-r1.namvmcgtd001d.ecs.dyn.nsroot.net"}) * 100  <=== not sure
+
+# node average cpu usage %
+# (1 - avg(rate(node_cpu_seconds_total{mode="idle",instance="app-13-r1.namvmcgtd001d.ecs.dyn.nsroot.net"}[1m]))) * 100
+
+# total cpu usage of a vm (both vcpu and hypervisor)
+# rate(kubevirt_vmi_cpu_usage_seconds_total{name="vm-test-0-001"}[1m])
+
+# vcpu usage (excluding hypervisor), id is the vcpu id
+# rate(kubevirt_vmi_vcpu_seconds{name="vm-test-0-001"}[1m]))    # one row for each cpu
+# avg(rate(kubevirt_vmi_vcpu_seconds{name="vm-test-0-001"}[1m]))
+
+
+
+
+
+# histogram_quantile(0.99, sum(rate(etcd_request_duration_seconds_bucket{}[5m])) by (operation, le)) > 0
+# histogram_quantile(0.99, sum(rate(apiserver_request_duration_seconds_bucket{verb!="WATCH",verb!="CONNECT",subresource!="log"}[5m])) by (verb,le)) > 0
+# histogram_quantile(0.99, sum by(le, service, verb) (rate(rest_client_request_duration_seconds_bucket{job="kubelet"}[5m]))) > 0
+
+# histogram_quantile(0.99, sum(rate(kubelet_runtime_operations_duration_seconds_bucket[5m])) by (node, le))

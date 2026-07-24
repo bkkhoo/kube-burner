@@ -1,0 +1,14 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: zz-artificial-{{ .Replica }}
+spec:
+  podSelector:
+    matchLabels:
+      app: zz-artificial-{{ .Replica }}
+  ingress:
+    - ports:
+      - protocol: TCP
+        port: 8080
+...

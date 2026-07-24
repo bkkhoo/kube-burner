@@ -1,0 +1,28 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: zz-artificial-{{ .Replica }}
+spec:
+  containers:
+  - command:
+    - sleep
+    - infinity
+    image: quay.io/prometheus/busybox:latest
+    imagePullPolicy: IfNotPresent
+    name: artificial
+    ports:
+    - containerPort: 8080
+      name: artificial
+      protocol: TCP
+    securityContext:
+      allowPrivilegeEscalation: false
+      capabilities:
+        drop:
+        - ALL
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
+      runAsUser: 1002630000
+      seccompProfile:
+        type: RuntimeDefault
+  restartPolicy: Always
+  serviceAccountName: z-artificial-{{ .Replica }}

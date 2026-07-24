@@ -1,0 +1,871 @@
+= Overview
+
+The link:./vm-load-config.yaml[kube-burner config] deploys Virtual Machines to target cluster.
+
+== Usage
+
+Set the following environment variables to effect how `kube-burner` deploys the VMs.
+
+[cols="2,1,1,4",options="header"]
+|===
+| Environment Variable
+| Required
+| Default
+| Description
+
+| `KB_BASE_NAMESPACE`
+| yes
+| n/a
+| create namespace(s) with this prefix
+
+| `KB_NUM_NAMESPACES`
+| no
+| 5
+| number of namespaces, from 1 - 6; the max value correspond to the number of VLANs/subnets assigned to the cluster
+
+| `KB_VM_PER_NAMESPACE`
+| no
+| 5
+| number of vm per namespace
+
+| `KB_PREPROVISION_DV`
+| no
+| false
+| preprovisioning dataVolumes allows dataVolumes and VMs measurements to be gathered separately
+
+| `KB_OWNER_SOE_ID`
+| no
+| bk49818
+| SOE ID of the VM owner
+
+| `KB_VM_CPU`
+| no
+| 2
+| number of vCPU for the VMs
+
+| `KB_VM_MEMORY`
+| no
+| 8Gi
+| amount of memory for the VMs
+
+| `KB_BOOT_SOURCE`
+| no
+| soe9-efi-ansible
+| name of the boot source (dataSource)
+
+| `KB_BOOT_SOURCE_NAMESPACE`
+| no
+| openshift-virtualization-os-images
+| namespace where boot source (dataSource) is located
+
+| `KB_APP_DISK`
+| no
+| true
+| whether to provision and attach an 8GB disk to the VMs
+
+| `KB_START_IP`
+| no
+| 30
+| set the start ip (last octet of ip address)
+
+| `KB_MAC_PREFIX`
+| no
+| 02:3d:91
+| the first 3 octets of MAC address for the VMs; set the 2nd hex digit of the 1st octet to 2, 6, A, or E to use locally managed address
+
+| `KB_NODE_SELECTOR_KEY` `KB_NODE_SELECTOR_VALUE`
+| no
+| <none>
+| nodeSelector to force all VMs to node(s) with the label; both environment variables must be set for nodeSelector to be configured
+
+| `KB_PROM_ENDPOINT` `KB_PROM_TOKEN`
+| no
+| <none>
+| prometheus endpoint and bearer token for metrics scrapping; both environment variables must be set to enable metrics scrapping
+|===
+
+=== Setup environment variables
+
+[source,bash]
+----
+export KB_BASE_NAMESPACE=vm-test
+----
+
+=== optional environment variables
+
+[source,bash]
+----
+export KB_NUM_NAMESPACES=1
+export KB_VM_PER_NAMESPACE=20
+export KB_PREPROVISION_DV=true
+export KB_OWNER_SOE_ID=bk49818
+export KB_VM_CPU=4
+export KB_VM_MEMORY=16Gi
+export KB_BOOT_SOURCE=soe9-efi-ansible
+export KB_BOOT_SOURCE_NAMESPACE=openshift-virtualization-os-images
+export KB_APP_DISK=false
+export KB_START_IP=30
+export KB_MAC_PREFIX="0a:88:88"
+export KB_NODE_SELECTOR_KEY="kubernetes.io/hostname"
+export KB_NODE_SELECTOR_VALUE="app-8-r1.namvmcgtd001d.ecs.dyn.nsroot.net"
+export KB_PROM_ENDPOINT="https://$(oc -n openshift-monitoring get route prometheus-k8s -o jsonpath='{.spec.host}')"
+export KB_PROM_TOKEN=$(oc whoami --show-token)
+----
+
+=== Deploy
+
+[source,bash]
+----
+time ~/kube-burner init --skip-log-file --config vm-load-config.yaml
+----
+
+=== Optionally Remove Resources Created by Test
+
+[source,bash]
+----
+~/kube-burner destroy --skip-log-file --uuid=$(oc get ns ${KB_BASE_NAMESPACE}-0 -o jsonpath='{.metadata.labels.kube-burner-uuid}')
+----
+
+== Measurements
+
+The duration to clone/craete disk/pvc for a VM depends on the size of the pvc:
+- copy-cloning (host assiste clone) one 152gb disk takes about ~11.5 minutes.
+- copy-cloning (hst assiste clone) one 120gb disk takes about ~8.5 minutes.
+- creating a blank disk of any size takes less than 1 minute.
+
+[NOTE]
+====
+Each of the test run below used VM with 120gb boot disk, and no app disk.
+====
+
+=== Create data volumes as part of VM creation (spec.dataVolumeTemplates of the VM)
+==== 10 VM
+
+[source,bash]
+----
+Run 1
+-----
+time="2025-04-15 09:23:21" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 09:23:21" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 09:33:51" level=info msg="Job vm-test-create-virtual-machines took 10m30s" file="job.go:159"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: Bound 99th: 601000 max: 608000 avg: 535700" file="datavolume_latency.go:221"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: Running 99th: 17000 max: 17000 avg: 9300" file="datavolume_latency.go:221"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: Ready 99th: 601000 max: 608000 avg: 535600" file="datavolume_latency.go:221"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: Pending 99th: 10 max: 10 avg: 8" file="pvc_latency.go:207"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: Bound 99th: 596947 max: 600929 avg: 267950" file="pvc_latency.go:207"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: Lost 99th: 596950 max: 600927 avg: 266152" file="pvc_latency.go:207"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 615640ms max: 623397ms avg: 549071ms" file="vmi_latency.go:382"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 601998ms max: 609699ms avg: 537254ms" file="vmi_latency.go:382"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 612914ms max: 620315ms avg: 546396ms" file="vmi_latency.go:382"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 602102ms max: 609806ms avg: 537389ms" file="vmi_latency.go:382"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 612977ms max: 620374ms avg: 546455ms" file="vmi_latency.go:382"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 601500ms max: 609000ms avg: 536600ms" file="vmi_latency.go:382"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 602095ms max: 609799ms avg: 537355ms" file="vmi_latency.go:382"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 615581ms max: 623336ms avg: 549008ms" file="vmi_latency.go:382"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 602027ms max: 609728ms avg: 537283ms" file="vmi_latency.go:382"
+time="2025-04-15 09:33:51" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 602037ms max: 609739ms avg: 537293ms" file="vmi_latency.go:382"
+
+Run 2
+-----
+time="2025-04-15 09:48:13" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 09:48:13" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 09:58:52" level=info msg="Job vm-test-create-virtual-machines took 10m39s" file="job.go:159"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: Pending 99th: 10 max: 11 avg: 8" file="pvc_latency.go:207"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: Bound 99th: 595175 max: 616661 avg: 266675" file="pvc_latency.go:207"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: Lost 99th: 595154 max: 616660 avg: 263793" file="pvc_latency.go:207"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 607518ms max: 627627ms avg: 542222ms" file="vmi_latency.go:382"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 598722ms max: 622340ms avg: 531340ms" file="vmi_latency.go:382"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 598733ms max: 622351ms avg: 531354ms" file="vmi_latency.go:382"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 604599ms max: 625578ms avg: 539079ms" file="vmi_latency.go:382"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 604546ms max: 625531ms avg: 539025ms" file="vmi_latency.go:382"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 607576ms max: 627688ms avg: 542291ms" file="vmi_latency.go:382"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 598840ms max: 622446ms avg: 531450ms" file="vmi_latency.go:382"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 598782ms max: 622392ms avg: 531413ms" file="vmi_latency.go:382"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 598500ms max: 622000ms avg: 530900ms" file="vmi_latency.go:382"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 598693ms max: 622311ms avg: 531310ms" file="vmi_latency.go:382"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: Running 99th: 25500 max: 28000 avg: 12900" file="datavolume_latency.go:221"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: Ready 99th: 597500 max: 621000 avg: 530300" file="datavolume_latency.go:221"
+time="2025-04-15 09:58:52" level=info msg="vm-test-create-virtual-machines: Bound 99th: 597500 max: 621000 avg: 530300" file="datavolume_latency.go:221"
+
+Run 3
+-----
+time="2025-04-15 10:03:44" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 10:03:44" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 10:14:34" level=info msg="Job vm-test-create-virtual-machines took 10m49s" file="job.go:159"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 611289ms max: 631411ms avg: 551977ms" file="vmi_latency.go:382"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 621633ms max: 639604ms avg: 563101ms" file="vmi_latency.go:382"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 611231ms max: 631368ms avg: 551918ms" file="vmi_latency.go:382"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 621697ms max: 639670ms avg: 563165ms" file="vmi_latency.go:382"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 611000ms max: 631000ms avg: 551500ms" file="vmi_latency.go:382"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 619031ms max: 637394ms avg: 560414ms" file="vmi_latency.go:382"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 611194ms max: 631327ms avg: 551883ms" file="vmi_latency.go:382"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 611348ms max: 631470ms avg: 552018ms" file="vmi_latency.go:382"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 619090ms max: 637453ms avg: 560472ms" file="vmi_latency.go:382"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 611220ms max: 631358ms avg: 551907ms" file="vmi_latency.go:382"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: Bound 99th: 610000 max: 631000 avg: 550800" file="datavolume_latency.go:221"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: Running 99th: 13000 max: 13000 avg: 6100" file="datavolume_latency.go:221"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: Ready 99th: 610000 max: 631000 avg: 550800" file="datavolume_latency.go:221"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: Pending 99th: 160 max: 303 avg: 23" file="pvc_latency.go:207"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: Bound 99th: 605341 max: 625288 avg: 274779" file="pvc_latency.go:207"
+time="2025-04-15 10:14:34" level=info msg="vm-test-create-virtual-machines: Lost 99th: 605342 max: 625306 avg: 273874" file="pvc_latency.go:207"
+----
+
+==== 100 VM
+
+[source,bash]
+----
+Run 1
+-----
+time="2025-04-15 10:17:43" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 10:17:43" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 10:37:11" level=info msg="Job vm-test-create-virtual-machines took 19m27s" file="job.go:159"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1049527ms max: 1112764ms avg: 819752ms" file="vmi_latency.go:382"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 1055022ms max: 1116998ms avg: 827648ms" file="vmi_latency.go:382"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 1056940ms max: 1119981ms avg: 830237ms" file="vmi_latency.go:382"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1049000ms max: 1112000ms avg: 819210ms" file="vmi_latency.go:382"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 1054969ms max: 1116945ms avg: 827595ms" file="vmi_latency.go:382"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1049554ms max: 1112794ms avg: 819777ms" file="vmi_latency.go:382"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1049564ms max: 1112805ms avg: 819788ms" file="vmi_latency.go:382"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 1057006ms max: 1120038ms avg: 830296ms" file="vmi_latency.go:382"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1049608ms max: 1112871ms avg: 819849ms" file="vmi_latency.go:382"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1049686ms max: 1112872ms avg: 819873ms" file="vmi_latency.go:382"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: Running 99th: 73000 max: 84000 avg: 54070" file="datavolume_latency.go:221"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: Ready 99th: 1031000 max: 1040000 avg: 782950" file="datavolume_latency.go:221"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: Bound 99th: 1031000 max: 1040000 avg: 779600" file="datavolume_latency.go:221"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: Pending 99th: 1851 max: 2004 avg: 186" file="pvc_latency.go:207"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: Bound 99th: 1002619 max: 1013290 avg: 374692" file="pvc_latency.go:207"
+time="2025-04-15 10:37:11" level=info msg="vm-test-create-virtual-machines: Lost 99th: 993747 max: 1005277 avg: 370208" file="pvc_latency.go:207"
+
+Run 2
+-----
+time="2025-04-15 10:43:15" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 10:43:15" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 11:00:36" level=info msg="Job vm-test-create-virtual-machines took 17m20s" file="job.go:159"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 974311ms max: 991462ms avg: 787795ms" file="vmi_latency.go:382"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 967541ms max: 979815ms avg: 775567ms" file="vmi_latency.go:382"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 967594ms max: 979888ms avg: 775641ms" file="vmi_latency.go:382"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 974254ms max: 991408ms avg: 787741ms" file="vmi_latency.go:382"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 967503ms max: 979786ms avg: 775542ms" file="vmi_latency.go:382"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 967649ms max: 979945ms avg: 775665ms" file="vmi_latency.go:382"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 977618ms max: 993782ms avg: 790539ms" file="vmi_latency.go:382"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 967000ms max: 979000ms avg: 774950ms" file="vmi_latency.go:382"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 977553ms max: 993725ms avg: 790479ms" file="vmi_latency.go:382"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 967551ms max: 979831ms avg: 775577ms" file="vmi_latency.go:382"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: Bound 99th: 925000 max: 938000 avg: 734390" file="datavolume_latency.go:221"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: Running 99th: 74000 max: 75000 avg: 49340" file="datavolume_latency.go:221"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: Ready 99th: 925000 max: 938000 avg: 737310" file="datavolume_latency.go:221"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: Lost 99th: 880907 max: 916861 avg: 349169" file="pvc_latency.go:207"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: Pending 99th: 1401 max: 1705 avg: 197" file="pvc_latency.go:207"
+time="2025-04-15 11:00:36" level=info msg="vm-test-create-virtual-machines: Bound 99th: 887283 max: 924629 avg: 354072" file="pvc_latency.go:207"
+
+Run 3
+-----
+time="2025-04-15 11:12:49" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 11:12:49" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 11:30:38" level=info msg="Job vm-test-create-virtual-machines took 17m49s" file="job.go:159"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 975150ms max: 1021920ms avg: 809778ms" file="vmi_latency.go:382"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 965176ms max: 1011881ms avg: 800061ms" file="vmi_latency.go:382"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 965184ms max: 1011892ms avg: 800072ms" file="vmi_latency.go:382"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 977256ms max: 1024144ms avg: 812355ms" file="vmi_latency.go:382"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 977178ms max: 1024085ms avg: 812296ms" file="vmi_latency.go:382"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 965155ms max: 1011852ms avg: 800037ms" file="vmi_latency.go:382"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 965281ms max: 1011995ms avg: 800155ms" file="vmi_latency.go:382"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 975206ms max: 1021975ms avg: 809830ms" file="vmi_latency.go:382"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 965284ms max: 1011934ms avg: 800133ms" file="vmi_latency.go:382"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 965000ms max: 1011000ms avg: 799530ms" file="vmi_latency.go:382"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: Bound 99th: 908000 max: 952000 avg: 761040" file="datavolume_latency.go:221"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: Running 99th: 84000 max: 85000 avg: 56910" file="datavolume_latency.go:221"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: Ready 99th: 908000 max: 952000 avg: 764020" file="datavolume_latency.go:221"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: Pending 99th: 2402 max: 2601 avg: 262" file="pvc_latency.go:207"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: Bound 99th: 862486 max: 915033 avg: 364165" file="pvc_latency.go:207"
+time="2025-04-15 11:30:38" level=info msg="vm-test-create-virtual-machines: Lost 99th: 849112 max: 894163 avg: 360103" file="pvc_latency.go:207"
+----
+
+==== 500 VM
+
+[source,bash]
+----
+Run 1
+-----
+time="2025-04-15 17:56:19" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 17:56:19" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 17:56:19" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 17:56:19" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 Secret replicas" file="create.go:78"
+time="2025-04-15 17:56:19" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 17:56:19" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 17:56:20" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 18:37:33" level=info msg="Job vm-test-create-virtual-machines took 41m13s" file="job.go:159"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: Lost 99th: 1915660 max: 2077867 avg: 787474" file="pvc_latency.go:207"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: Pending 99th: 3148 max: 4654 avg: 406" file="pvc_latency.go:207"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: Bound 99th: 1922940 max: 2077715 avg: 814647" file="pvc_latency.go:207"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 2290883ms max: 2317214ms avg: 2023663ms" file="vmi_latency.go:382"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 2294026ms max: 2320389ms avg: 2026445ms" file="vmi_latency.go:382"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 2281776ms max: 2305572ms avg: 2010569ms" file="vmi_latency.go:382"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 2293969ms max: 2320328ms avg: 2026386ms" file="vmi_latency.go:382"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 2290943ms max: 2317285ms avg: 2023712ms" file="vmi_latency.go:382"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 2281643ms max: 2305480ms avg: -73784982858ms" file="vmi_latency.go:382"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 2281601ms max: 2305450ms avg: 2010452ms" file="vmi_latency.go:382"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 2281653ms max: 2305491ms avg: 2010488ms" file="vmi_latency.go:382"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 2281000ms max: 2305000ms avg: 2009882ms" file="vmi_latency.go:382"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 2281728ms max: 2305564ms avg: 2010555ms" file="vmi_latency.go:382"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: Bound 99th: 2069000 max: 2103000 avg: 1795614" file="datavolume_latency.go:221"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: Running 99th: 369000 max: 386000 avg: 273548" file="datavolume_latency.go:221"
+time="2025-04-15 18:37:33" level=info msg="vm-test-create-virtual-machines: Ready 99th: 2079000 max: 2119000 avg: 1814278" file="datavolume_latency.go:221"
+
+Run 2
+-----
+time="2025-04-15 18:58:40" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 18:58:40" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 18:58:40" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 18:58:40" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 Secret replicas" file="create.go:78"
+time="2025-04-15 18:58:40" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 18:58:40" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 18:58:41" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 19:39:42" level=info msg="Job vm-test-create-virtual-machines took 41m2s" file="job.go:159"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 2226704ms max: 2255892ms avg: 1936142ms" file="vmi_latency.go:382"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 2206639ms max: 2250309ms avg: 1921128ms" file="vmi_latency.go:382"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 2223721ms max: 2254125ms avg: 1933475ms" file="vmi_latency.go:382"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 2206552ms max: 2250178ms avg: 1920816ms" file="vmi_latency.go:382"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 2206573ms max: 2250204ms avg: -92231819316ms" file="vmi_latency.go:382"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 2206641ms max: 2250300ms avg: 1921079ms" file="vmi_latency.go:382"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 2206000ms max: 2250000ms avg: 1920262ms" file="vmi_latency.go:382"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 2223665ms max: 2254075ms avg: 1933423ms" file="vmi_latency.go:382"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 2206580ms max: 2250222ms avg: 1921010ms" file="vmi_latency.go:382"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 2226747ms max: 2255956ms avg: 1936201ms" file="vmi_latency.go:382"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: Bound 99th: 1929000 max: 1982000 avg: 1681746" file="datavolume_latency.go:221"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: Running 99th: 317000 max: 319000 avg: 206360" file="datavolume_latency.go:221"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: Ready 99th: 1938000 max: 1996000 avg: 1699188" file="datavolume_latency.go:221"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: Pending 99th: 2855 max: 4304 avg: 379" file="pvc_latency.go:207"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: Bound 99th: 1799302 max: 1852110 avg: 779765" file="pvc_latency.go:207"
+time="2025-04-15 19:39:42" level=info msg="vm-test-create-virtual-machines: Lost 99th: 1780202 max: 1834947 avg: 754073" file="pvc_latency.go:207"
+
+Run 3
+-----
+time="2025-04-15 20:00:12" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 20:00:12" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 20:00:12" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 20:00:12" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 Secret replicas" file="create.go:78"
+time="2025-04-15 20:00:12" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 20:00:12" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 20:00:13" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 20:39:39" level=info msg="Job vm-test-create-virtual-machines took 39m27s" file="job.go:159"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 2169952ms max: 2186970ms avg: 1916489ms" file="vmi_latency.go:382"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 2200540ms max: 2210678ms avg: 1930066ms" file="vmi_latency.go:382"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 2169000ms max: 2186000ms avg: 1915918ms" file="vmi_latency.go:382"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 2200592ms max: 2210740ms avg: 1930119ms" file="vmi_latency.go:382"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 2169922ms max: 2186939ms avg: 1916453ms" file="vmi_latency.go:382"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 2170051ms max: 2187078ms avg: 1916572ms" file="vmi_latency.go:382"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 2169944ms max: 2186959ms avg: -36891579722ms" file="vmi_latency.go:382"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 2170000ms max: 2187026ms avg: 1916557ms" file="vmi_latency.go:382"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 2203600ms max: 2213078ms avg: 1932909ms" file="vmi_latency.go:382"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 2203540ms max: 2213017ms avg: 1932852ms" file="vmi_latency.go:382"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: Bound 99th: 1941000 max: 1979000 avg: 1684370" file="datavolume_latency.go:221"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: Running 99th: 331000 max: 337000 avg: 220916" file="datavolume_latency.go:221"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: Ready 99th: 1955000 max: 1985000 avg: 1702836" file="datavolume_latency.go:221"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: Bound 99th: 1818244 max: 1891428 avg: 776477" file="pvc_latency.go:207"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: Lost 99th: 1804099 max: 1878949 avg: 751295" file="pvc_latency.go:207"
+time="2025-04-15 20:39:39" level=info msg="vm-test-create-virtual-machines: Pending 99th: 3079 max: 4674 avg: 389" file="pvc_latency.go:207"
+----
+
+==== 1000 VM
+
+[source,bash]
+----
+Run 1
+-----
+time="2025-04-15 21:02:00" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 21:02:00" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 21:02:00" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 21:02:00" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 Secret replicas" file="create.go:78"
+time="2025-04-15 21:02:00" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 21:02:00" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 21:02:01" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 22:13:26" level=info msg="Job vm-test-create-virtual-machines took 1h11m25s" file="job.go:159"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 3873441ms max: 3915272ms avg: -156794080863ms" file="vmi_latency.go:382"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 3983460ms max: 4037618ms avg: 3339279ms" file="vmi_latency.go:382"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 3980581ms max: 4034105ms avg: 3336149ms" file="vmi_latency.go:382"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 3873451ms max: 3915294ms avg: 3298424ms" file="vmi_latency.go:382"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 3873533ms max: 3915373ms avg: 3298497ms" file="vmi_latency.go:382"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 3983520ms max: 4037678ms avg: 3339364ms" file="vmi_latency.go:382"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 3861000ms max: 3915000ms avg: 3295550ms" file="vmi_latency.go:382"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 3865324ms max: 3915239ms avg: 3296970ms" file="vmi_latency.go:382"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 3884202ms max: 3915374ms avg: 3299567ms" file="vmi_latency.go:382"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 3980629ms max: 4034164ms avg: 3336285ms" file="vmi_latency.go:382"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: Bound 99th: 3346000 max: 3433000 avg: 2829572" file="datavolume_latency.go:221"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: Running 99th: 891000 max: 916000 avg: 465720" file="datavolume_latency.go:221"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: Ready 99th: 3362000 max: 3449000 avg: 2870675" file="datavolume_latency.go:221"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: Bound 99th: 2963685 max: 3101623 avg: 1289045" file="pvc_latency.go:207"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: Lost 99th: 2837836 max: 2995774 avg: 1215185" file="pvc_latency.go:207"
+time="2025-04-15 22:13:26" level=info msg="vm-test-create-virtual-machines: Pending 99th: 4140 max: 6745 avg: 508" file="pvc_latency.go:207"
+
+Run 2
+-----
+time="2025-04-15 22:41:52" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 22:41:52" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 22:41:52" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 22:41:52" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 Secret replicas" file="create.go:78"
+time="2025-04-15 22:41:52" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 22:41:52" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 22:41:53" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 23:53:04" level=info msg="Job vm-test-create-virtual-machines took 1h11m12s" file="job.go:159"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 3948039ms max: 4020641ms avg: 3267397ms" file="vmi_latency.go:382"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 3948062ms max: 4022746ms avg: -110677238437ms" file="vmi_latency.go:382"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 3980952ms max: 4038016ms avg: 3303493ms" file="vmi_latency.go:382"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 3981009ms max: 4038069ms avg: 3303547ms" file="vmi_latency.go:382"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 3948063ms max: 4022747ms avg: 3267625ms" file="vmi_latency.go:382"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 3948097ms max: 4022886ms avg: 3267698ms" file="vmi_latency.go:382"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 3947000ms max: 4020000ms avg: 3266821ms" file="vmi_latency.go:382"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 3983047ms max: 4040478ms avg: 3306469ms" file="vmi_latency.go:382"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 3983060ms max: 4040586ms avg: 3306529ms" file="vmi_latency.go:382"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 3948089ms max: 4022886ms avg: 3267715ms" file="vmi_latency.go:382"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: Ready 99th: 3420000 max: 3563000 avg: 2816401" file="datavolume_latency.go:221"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: Bound 99th: 3411000 max: 3561000 avg: 2775763" file="datavolume_latency.go:221"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: Running 99th: 894000 max: 899000 avg: 451444" file="datavolume_latency.go:221"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: Bound 99th: 3069884 max: 3280230 avg: 1266638" file="pvc_latency.go:207"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: Lost 99th: 2954667 max: 3152137 avg: 1190449" file="pvc_latency.go:207"
+time="2025-04-15 23:53:04" level=info msg="vm-test-create-virtual-machines: Pending 99th: 3219 max: 5175 avg: 461" file="pvc_latency.go:207"
+
+Run 3
+-----
+time="2025-04-16 00:30:16" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-16 00:30:16" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-16 00:30:16" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-16 00:30:16" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 Secret replicas" file="create.go:78"
+time="2025-04-16 00:30:16" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-16 00:30:16" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 VirtualMachine replicas" file="create.go:78"
+time="2025-04-16 00:30:17" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-16 01:44:25" level=info msg="Job vm-test-create-virtual-machines took 1h14m9s" file="job.go:159"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: Pending 99th: 3850 max: 5685 avg: 496" file="pvc_latency.go:207"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: Bound 99th: 3052616 max: 3185301 avg: 1311171" file="pvc_latency.go:207"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: Lost 99th: 2898831 max: 3045257 avg: 1229874" file="pvc_latency.go:207"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 4161915ms max: 4257382ms avg: 3468086ms" file="vmi_latency.go:382"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 3919920ms max: 3976283ms avg: -9220029631ms" file="vmi_latency.go:382"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 4164292ms max: 4259975ms avg: 3470971ms" file="vmi_latency.go:382"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 4164347ms max: 4260028ms avg: 3471034ms" file="vmi_latency.go:382"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 3919839ms max: 3976221ms avg: 3345204ms" file="vmi_latency.go:382"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 3919907ms max: 3976281ms avg: 3345282ms" file="vmi_latency.go:382"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 3917000ms max: 3973000ms avg: 3344504ms" file="vmi_latency.go:382"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 3917793ms max: 3974548ms avg: 3345062ms" file="vmi_latency.go:382"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 3919838ms max: 3976211ms avg: -304368047548ms" file="vmi_latency.go:382"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 4161900ms max: 4257306ms avg: 3468027ms" file="vmi_latency.go:382"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: Bound 99th: 3424000 max: 3517000 avg: 2885001" file="datavolume_latency.go:221"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: Running 99th: 898000 max: 929000 avg: 490889" file="datavolume_latency.go:221"
+time="2025-04-16 01:44:25" level=info msg="vm-test-create-virtual-machines: Ready 99th: 3453000 max: 3526000 avg: 2926173" file="datavolume_latency.go:221"
+----
+
+=== Pre-provision data volumes (complete data volumes creation then create VMs)
+==== 10 VM
+
+[source,bash]
+----
+Run 1
+-----
+time="2025-04-15 11:37:37" level=info msg="QPS: 2" file="job.go:310"
+time="2025-04-15 11:37:37" level=info msg="Burst: 2" file="job.go:311"
+time="2025-04-15 11:37:37" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 2 DataVolume replicas" file="create.go:78"
+time="2025-04-15 11:37:37" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 11:37:37" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 11:37:37" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 11:37:37" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 2 Secret replicas" file="create.go:78"
+time="2025-04-15 11:37:37" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 11:37:37" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 2 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 11:37:37" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 11:48:38" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-15 11:48:39" level=info msg="Job vm-test-create-data-volumes took 11m2s" file="job.go:159"
+time="2025-04-15 11:48:39" level=info msg="vm-test-create-data-volumes: Ready 99th: 644000 max: 656000 avg: 568100" file="datavolume_latency.go:221"
+time="2025-04-15 11:48:39" level=info msg="vm-test-create-data-volumes: Bound 99th: 644000 max: 656000 avg: 568100" file="datavolume_latency.go:221"
+time="2025-04-15 11:48:39" level=info msg="vm-test-create-data-volumes: Running 99th: 31500 max: 35000 avg: 16300" file="datavolume_latency.go:221"
+time="2025-04-15 11:48:39" level=info msg="vm-test-create-data-volumes: Pending 99th: 15 max: 16 avg: 8" file="pvc_latency.go:207"
+time="2025-04-15 11:48:39" level=info msg="vm-test-create-data-volumes: Bound 99th: 638128 max: 648589 avg: 284310" file="pvc_latency.go:207"
+time="2025-04-15 11:48:39" level=info msg="vm-test-create-data-volumes: Lost 99th: 638241 max: 648597 avg: 281883" file="pvc_latency.go:207"
+time="2025-04-15 11:48:39" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 11:49:02" level=info msg="Job vm-test-create-virtual-machines took 24s" file="job.go:159"
+time="2025-04-15 11:49:02" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1000ms max: 1000ms avg: 500ms" file="vmi_latency.go:382"
+time="2025-04-15 11:49:02" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 15186ms max: 15598ms avg: 11652ms" file="vmi_latency.go:382"
+time="2025-04-15 11:49:02" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1363ms max: 1431ms avg: 877ms" file="vmi_latency.go:382"
+time="2025-04-15 11:49:02" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1423ms max: 1471ms avg: 947ms" file="vmi_latency.go:382"
+time="2025-04-15 11:49:02" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1348ms max: 1412ms avg: 866ms" file="vmi_latency.go:382"
+time="2025-04-15 11:49:02" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 12957ms max: 13439ms avg: 9142ms" file="vmi_latency.go:382"
+time="2025-04-15 11:49:02" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 15240ms max: 15651ms avg: 11711ms" file="vmi_latency.go:382"
+time="2025-04-15 11:49:02" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1310ms max: 1368ms avg: 835ms" file="vmi_latency.go:382"
+time="2025-04-15 11:49:02" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 13009ms max: 13491ms avg: 9203ms" file="vmi_latency.go:382"
+time="2025-04-15 11:49:02" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1470ms max: 1525ms avg: 965ms" file="vmi_latency.go:382"
+
+Run 2
+-----
+time="2025-04-15 11:55:04" level=info msg="QPS: 2" file="job.go:310"
+time="2025-04-15 11:55:04" level=info msg="Burst: 2" file="job.go:311"
+time="2025-04-15 11:55:04" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 2 DataVolume replicas" file="create.go:78"
+time="2025-04-15 11:55:04" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 11:55:04" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 11:55:04" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 11:55:04" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 2 Secret replicas" file="create.go:78"
+time="2025-04-15 11:55:04" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 11:55:04" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 2 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 11:55:04" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 12:05:32" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-15 12:05:33" level=info msg="Job vm-test-create-data-volumes took 10m29s" file="job.go:159"
+time="2025-04-15 12:05:33" level=info msg="vm-test-create-data-volumes: Pending 99th: 9 max: 10 avg: 8" file="pvc_latency.go:207"
+time="2025-04-15 12:05:33" level=info msg="vm-test-create-data-volumes: Bound 99th: 606952 max: 620919 avg: 272081" file="pvc_latency.go:207"
+time="2025-04-15 12:05:33" level=info msg="vm-test-create-data-volumes: Lost 99th: 606962 max: 620923 avg: 270468" file="pvc_latency.go:207"
+time="2025-04-15 12:05:33" level=info msg="vm-test-create-data-volumes: Ready 99th: 610500 max: 625000 avg: 544700" file="datavolume_latency.go:221"
+time="2025-04-15 12:05:33" level=info msg="vm-test-create-data-volumes: Bound 99th: 610500 max: 625000 avg: 544700" file="datavolume_latency.go:221"
+time="2025-04-15 12:05:33" level=info msg="vm-test-create-data-volumes: Running 99th: 50500 max: 75000 avg: 19500" file="datavolume_latency.go:221"
+time="2025-04-15 12:05:33" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 12:05:57" level=info msg="Job vm-test-create-virtual-machines took 25s" file="job.go:159"
+time="2025-04-15 12:05:57" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 12350ms max: 12814ms avg: 8495ms" file="vmi_latency.go:382"
+time="2025-04-15 12:05:57" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 12406ms max: 12869ms avg: 8550ms" file="vmi_latency.go:382"
+time="2025-04-15 12:05:57" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 14419ms max: 14716ms avg: 10728ms" file="vmi_latency.go:382"
+time="2025-04-15 12:05:57" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 714ms max: 725ms avg: 604ms" file="vmi_latency.go:382"
+time="2025-04-15 12:05:57" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 589ms max: 592ms avg: 494ms" file="vmi_latency.go:382"
+time="2025-04-15 12:05:57" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 601ms max: 606ms avg: 505ms" file="vmi_latency.go:382"
+time="2025-04-15 12:05:57" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 0ms max: 0ms avg: 0ms" file="vmi_latency.go:382"
+time="2025-04-15 12:05:57" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 568ms max: 572ms avg: 469ms" file="vmi_latency.go:382"
+time="2025-04-15 12:05:57" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 654ms max: 659ms avg: 561ms" file="vmi_latency.go:382"
+time="2025-04-15 12:05:57" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 14482ms max: 14775ms avg: 10789ms" file="vmi_latency.go:382"
+
+Run 3
+-----
+time="2025-04-15 12:09:07" level=info msg="QPS: 2" file="job.go:310"
+time="2025-04-15 12:09:07" level=info msg="Burst: 2" file="job.go:311"
+time="2025-04-15 12:09:07" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 2 DataVolume replicas" file="create.go:78"
+time="2025-04-15 12:09:07" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 12:09:07" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 12:09:07" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 12:09:07" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 2 Secret replicas" file="create.go:78"
+time="2025-04-15 12:09:07" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 12:09:07" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 2 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 12:09:07" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 12:18:42" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-15 12:18:43" level=info msg="Job vm-test-create-data-volumes took 9m37s" file="job.go:159"
+time="2025-04-15 12:18:43" level=info msg="vm-test-create-data-volumes: Bound 99th: 569000 max: 570000 avg: 550400" file="datavolume_latency.go:221"
+time="2025-04-15 12:18:43" level=info msg="vm-test-create-data-volumes: Running 99th: 22500 max: 27000 avg: 10500" file="datavolume_latency.go:221"
+time="2025-04-15 12:18:43" level=info msg="vm-test-create-data-volumes: Ready 99th: 569000 max: 570000 avg: 550400" file="datavolume_latency.go:221"
+time="2025-04-15 12:18:43" level=info msg="vm-test-create-data-volumes: Pending 99th: 324 max: 350 avg: 39" file="pvc_latency.go:207"
+time="2025-04-15 12:18:43" level=info msg="vm-test-create-data-volumes: Bound 99th: 562830 max: 563293 avg: 274995" file="pvc_latency.go:207"
+time="2025-04-15 12:18:43" level=info msg="vm-test-create-data-volumes: Lost 99th: 562845 max: 563296 avg: 273064" file="pvc_latency.go:207"
+time="2025-04-15 12:18:44" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 12:19:06" level=info msg="Job vm-test-create-virtual-machines took 23s" file="job.go:159"
+time="2025-04-15 12:19:06" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1000ms max: 1000ms avg: 600ms" file="vmi_latency.go:382"
+time="2025-04-15 12:19:06" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 12960ms max: 13497ms avg: 10221ms" file="vmi_latency.go:382"
+time="2025-04-15 12:19:06" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1182ms max: 1195ms avg: 1096ms" file="vmi_latency.go:382"
+time="2025-04-15 12:19:06" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 13019ms max: 13556ms avg: 10281ms" file="vmi_latency.go:382"
+time="2025-04-15 12:19:06" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1164ms max: 1174ms avg: 1072ms" file="vmi_latency.go:382"
+time="2025-04-15 12:19:06" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 10427ms max: 10475ms avg: 7564ms" file="vmi_latency.go:382"
+time="2025-04-15 12:19:06" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1193ms max: 1205ms avg: 1106ms" file="vmi_latency.go:382"
+time="2025-04-15 12:19:06" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 10488ms max: 10538ms avg: 7623ms" file="vmi_latency.go:382"
+time="2025-04-15 12:19:06" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1261ms max: 1269ms avg: 1170ms" file="vmi_latency.go:382"
+time="2025-04-15 12:19:06" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1291ms max: 1321ms avg: 1182ms" file="vmi_latency.go:382"
+----
+
+==== 100 VM
+
+[source,bash]
+----
+Run 1
+-----
+time="2025-04-15 12:23:41" level=info msg="QPS: 2" file="job.go:310"
+time="2025-04-15 12:23:41" level=info msg="Burst: 2" file="job.go:311"
+time="2025-04-15 12:23:41" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 20 DataVolume replicas" file="create.go:78"
+time="2025-04-15 12:23:41" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 12:23:41" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 12:23:42" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 12:23:42" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 20 Secret replicas" file="create.go:78"
+time="2025-04-15 12:23:42" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 12:23:42" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 20 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 12:23:42" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 12:42:00" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-15 12:42:01" level=info msg="Job vm-test-create-data-volumes took 18m19s" file="job.go:159"
+time="2025-04-15 12:42:01" level=info msg="vm-test-create-data-volumes: Bound 99th: 919964 max: 922757 avg: 367831" file="pvc_latency.go:207"
+time="2025-04-15 12:42:01" level=info msg="vm-test-create-data-volumes: Lost 99th: 909431 max: 915488 avg: 355534" file="pvc_latency.go:207"
+time="2025-04-15 12:42:01" level=info msg="vm-test-create-data-volumes: Pending 99th: 3136 max: 3846 avg: 728" file="pvc_latency.go:207"
+time="2025-04-15 12:42:01" level=info msg="vm-test-create-data-volumes: Bound 99th: 1046000 max: 1046000 avg: 834640" file="datavolume_latency.go:221"
+time="2025-04-15 12:42:01" level=info msg="vm-test-create-data-volumes: Running 99th: 179000 max: 189000 avg: 137720" file="datavolume_latency.go:221"
+time="2025-04-15 12:42:01" level=info msg="vm-test-create-data-volumes: Ready 99th: 1046000 max: 1046000 avg: 838190" file="datavolume_latency.go:221"
+time="2025-04-15 12:42:01" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 12:43:03" level=info msg="Job vm-test-create-virtual-machines took 1m2s" file="job.go:159"
+time="2025-04-15 12:43:03" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 15481ms max: 15540ms avg: 11306ms" file="vmi_latency.go:382"
+time="2025-04-15 12:43:03" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1361ms max: 1379ms avg: 927ms" file="vmi_latency.go:382"
+time="2025-04-15 12:43:03" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1284ms max: 1296ms avg: 846ms" file="vmi_latency.go:382"
+time="2025-04-15 12:43:03" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 15535ms max: 15594ms avg: 11361ms" file="vmi_latency.go:382"
+time="2025-04-15 12:43:03" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1000ms max: 1000ms avg: 210ms" file="vmi_latency.go:382"
+time="2025-04-15 12:43:03" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1251ms max: 1262ms avg: 813ms" file="vmi_latency.go:382"
+time="2025-04-15 12:43:03" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1274ms max: 1286ms avg: 835ms" file="vmi_latency.go:382"
+time="2025-04-15 12:43:03" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 13261ms max: 13326ms avg: 8873ms" file="vmi_latency.go:382"
+time="2025-04-15 12:43:03" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 13300ms max: 13386ms avg: 8926ms" file="vmi_latency.go:382"
+time="2025-04-15 12:43:03" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1352ms max: 1374ms avg: 905ms" file="vmi_latency.go:382"
+
+Run 2
+-----
+time="2025-04-15 12:54:56" level=info msg="QPS: 2" file="job.go:310"
+time="2025-04-15 12:54:56" level=info msg="Burst: 2" file="job.go:311"
+time="2025-04-15 12:54:56" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 20 DataVolume replicas" file="create.go:78"
+time="2025-04-15 12:54:56" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 12:54:56" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 12:54:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 12:54:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 20 Secret replicas" file="create.go:78"
+time="2025-04-15 12:54:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 12:54:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 20 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 12:54:56" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 13:14:42" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-15 13:14:43" level=info msg="Job vm-test-create-data-volumes took 19m47s" file="job.go:159"
+time="2025-04-15 13:14:43" level=info msg="vm-test-create-data-volumes: Ready 99th: 1078000 max: 1097000 avg: 834230" file="datavolume_latency.go:221"
+time="2025-04-15 13:14:43" level=info msg="vm-test-create-data-volumes: Bound 99th: 1078000 max: 1097000 avg: 830880" file="datavolume_latency.go:221"
+time="2025-04-15 13:14:43" level=info msg="vm-test-create-data-volumes: Running 99th: 172000 max: 191000 avg: 138010" file="datavolume_latency.go:221"
+time="2025-04-15 13:14:43" level=info msg="vm-test-create-data-volumes: Pending 99th: 3128 max: 3303 avg: 659" file="pvc_latency.go:207"
+time="2025-04-15 13:14:43" level=info msg="vm-test-create-data-volumes: Bound 99th: 998114 max: 1058091 avg: 366306" file="pvc_latency.go:207"
+time="2025-04-15 13:14:43" level=info msg="vm-test-create-data-volumes: Lost 99th: 965248 max: 1058201 avg: 352458" file="pvc_latency.go:207"
+time="2025-04-15 13:14:44" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 13:15:44" level=info msg="Job vm-test-create-virtual-machines took 1m0s" file="job.go:159"
+time="2025-04-15 13:15:44" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1324ms max: 1338ms avg: 875ms" file="vmi_latency.go:382"
+time="2025-04-15 13:15:44" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 15878ms max: 15915ms avg: 10798ms" file="vmi_latency.go:382"
+time="2025-04-15 13:15:44" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1286ms max: 1339ms avg: 853ms" file="vmi_latency.go:382"
+time="2025-04-15 13:15:44" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 12940ms max: 13540ms avg: 8326ms" file="vmi_latency.go:382"
+time="2025-04-15 13:15:44" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1210ms max: 1244ms avg: 781ms" file="vmi_latency.go:382"
+time="2025-04-15 13:15:44" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1000ms max: 1000ms avg: 200ms" file="vmi_latency.go:382"
+time="2025-04-15 13:15:44" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1224ms max: 1260ms avg: 792ms" file="vmi_latency.go:382"
+time="2025-04-15 13:15:44" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 15938ms max: 15969ms avg: 10854ms" file="vmi_latency.go:382"
+time="2025-04-15 13:15:44" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1192ms max: 1201ms avg: 759ms" file="vmi_latency.go:382"
+time="2025-04-15 13:15:44" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 12985ms max: 13600ms avg: 8380ms" file="vmi_latency.go:382"
+
+Run 3
+-----
+time="2025-04-15 13:32:46" level=info msg="QPS: 2" file="job.go:310"
+time="2025-04-15 13:32:46" level=info msg="Burst: 2" file="job.go:311"
+time="2025-04-15 13:32:46" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 20 DataVolume replicas" file="create.go:78"
+time="2025-04-15 13:32:46" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 13:32:46" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 13:32:46" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 13:32:46" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 20 Secret replicas" file="create.go:78"
+time="2025-04-15 13:32:46" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 13:32:46" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 20 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 13:32:46" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 13:52:41" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-15 13:52:42" level=info msg="Job vm-test-create-data-volumes took 19m56s" file="job.go:159"
+time="2025-04-15 13:52:42" level=info msg="vm-test-create-data-volumes: Running 99th: 182000 max: 182000 avg: 140580" file="datavolume_latency.go:221"
+time="2025-04-15 13:52:42" level=info msg="vm-test-create-data-volumes: Ready 99th: 1073000 max: 1105000 avg: 827740" file="datavolume_latency.go:221"
+time="2025-04-15 13:52:42" level=info msg="vm-test-create-data-volumes: Bound 99th: 1073000 max: 1105000 avg: 824880" file="datavolume_latency.go:221"
+time="2025-04-15 13:52:42" level=info msg="vm-test-create-data-volumes: Pending 99th: 3952 max: 4301 avg: 686" file="pvc_latency.go:207"
+time="2025-04-15 13:52:42" level=info msg="vm-test-create-data-volumes: Bound 99th: 970080 max: 1023639 avg: 362745" file="pvc_latency.go:207"
+time="2025-04-15 13:52:42" level=info msg="vm-test-create-data-volumes: Lost 99th: 937821 max: 976019 avg: 353280" file="pvc_latency.go:207"
+time="2025-04-15 13:52:42" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 13:53:45" level=info msg="Job vm-test-create-virtual-machines took 1m3s" file="job.go:159"
+time="2025-04-15 13:53:45" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1171ms max: 1173ms avg: 703ms" file="vmi_latency.go:382"
+time="2025-04-15 13:53:45" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 12739ms max: 13254ms avg: 8530ms" file="vmi_latency.go:382"
+time="2025-04-15 13:53:45" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 15670ms max: 16152ms avg: 11177ms" file="vmi_latency.go:382"
+time="2025-04-15 13:53:45" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1000ms max: 1000ms avg: 200ms" file="vmi_latency.go:382"
+time="2025-04-15 13:53:45" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1263ms max: 1308ms avg: 817ms" file="vmi_latency.go:382"
+time="2025-04-15 13:53:45" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1256ms max: 1259ms avg: 793ms" file="vmi_latency.go:382"
+time="2025-04-15 13:53:45" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 12793ms max: 13312ms avg: 8580ms" file="vmi_latency.go:382"
+time="2025-04-15 13:53:45" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 15620ms max: 16090ms avg: 11121ms" file="vmi_latency.go:382"
+time="2025-04-15 13:53:45" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1200ms max: 1203ms avg: 734ms" file="vmi_latency.go:382"
+time="2025-04-15 13:53:45" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1192ms max: 1193ms avg: 724ms" file="vmi_latency.go:382"
+----
+
+==== 500 VM
+
+[source,bash]
+----
+Run 1
+-----
+time="2025-04-15 14:21:10" level=info msg="QPS: 1" file="job.go:310"
+time="2025-04-15 14:21:10" level=info msg="Burst: 1" file="job.go:311"
+time="2025-04-15 14:21:11" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 100 DataVolume replicas" file="create.go:78"
+time="2025-04-15 14:21:11" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 14:21:11" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 14:21:11" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 14:21:11" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 Secret replicas" file="create.go:78"
+time="2025-04-15 14:21:11" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 14:21:11" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 14:21:12" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 15:05:31" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-15 15:05:32" level=info msg="Job vm-test-create-data-volumes took 44m22s" file="job.go:159"
+time="2025-04-15 15:05:32" level=info msg="vm-test-create-data-volumes: Bound 99th: 2253000 max: 2297000 avg: 1906750" file="datavolume_latency.go:221"
+time="2025-04-15 15:05:32" level=info msg="vm-test-create-data-volumes: Running 99th: 652000 max: 656000 avg: 442868" file="datavolume_latency.go:221"
+time="2025-04-15 15:05:32" level=info msg="vm-test-create-data-volumes: Ready 99th: 2280000 max: 2309000 avg: 1928340" file="datavolume_latency.go:221"
+time="2025-04-15 15:05:32" level=info msg="vm-test-create-data-volumes: Pending 99th: 5577 max: 6769 avg: 850" file="pvc_latency.go:207"
+time="2025-04-15 15:05:32" level=info msg="vm-test-create-data-volumes: Bound 99th: 2021578 max: 2157130 avg: 824363" file="pvc_latency.go:207"
+time="2025-04-15 15:05:32" level=info msg="vm-test-create-data-volumes: Lost 99th: 2018528 max: 2163651 avg: 767367" file="pvc_latency.go:207"
+time="2025-04-15 15:05:32" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 15:09:27" level=info msg="Job vm-test-create-virtual-machines took 3m55s" file="job.go:159"
+time="2025-04-15 15:09:27" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 24079ms max: 24955ms avg: 14327ms" file="vmi_latency.go:382"
+time="2025-04-15 15:09:27" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1104ms max: 1273ms avg: 662ms" file="vmi_latency.go:382"
+time="2025-04-15 15:09:27" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1069ms max: 1244ms avg: 629ms" file="vmi_latency.go:382"
+time="2025-04-15 15:09:27" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1218ms max: 1357ms avg: 740ms" file="vmi_latency.go:382"
+time="2025-04-15 15:09:27" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 26639ms max: 27443ms avg: 16914ms" file="vmi_latency.go:382"
+time="2025-04-15 15:09:27" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1000ms max: 1000ms avg: 62ms" file="vmi_latency.go:382"
+time="2025-04-15 15:09:27" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1172ms max: 1335ms avg: 722ms" file="vmi_latency.go:382"
+time="2025-04-15 15:09:27" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 26700ms max: 27480ms avg: 16969ms" file="vmi_latency.go:382"
+time="2025-04-15 15:09:27" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 24128ms max: 25002ms avg: 14377ms" file="vmi_latency.go:382"
+time="2025-04-15 15:09:27" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1093ms max: 1262ms avg: 651ms" file="vmi_latency.go:382"
+
+Run 2
+-----
+time="2025-04-15 15:23:17" level=info msg="QPS: 1" file="job.go:310"
+time="2025-04-15 15:23:17" level=info msg="Burst: 1" file="job.go:311"
+time="2025-04-15 15:23:17" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 100 DataVolume replicas" file="create.go:78"
+time="2025-04-15 15:23:17" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 15:23:17" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 15:23:17" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 15:23:17" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 Secret replicas" file="create.go:78"
+time="2025-04-15 15:23:17" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 15:23:17" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 15:23:19" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 16:06:51" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-15 16:06:52" level=info msg="Job vm-test-create-data-volumes took 43m34s" file="job.go:159"
+time="2025-04-15 16:06:52" level=info msg="vm-test-create-data-volumes: Bound 99th: 2280000 max: 2338000 avg: 1918348" file="datavolume_latency.go:221"
+time="2025-04-15 16:06:52" level=info msg="vm-test-create-data-volumes: Running 99th: 649000 max: 653000 avg: 445280" file="datavolume_latency.go:221"
+time="2025-04-15 16:06:52" level=info msg="vm-test-create-data-volumes: Ready 99th: 2304000 max: 2366000 avg: 1946618" file="datavolume_latency.go:221"
+time="2025-04-15 16:06:52" level=info msg="vm-test-create-data-volumes: Lost 99th: 1987472 max: 2238708 avg: 773652" file="pvc_latency.go:207"
+time="2025-04-15 16:06:52" level=info msg="vm-test-create-data-volumes: Pending 99th: 4246 max: 6340 avg: 750" file="pvc_latency.go:207"
+time="2025-04-15 16:06:52" level=info msg="vm-test-create-data-volumes: Bound 99th: 2001217 max: 2234126 avg: 829112" file="pvc_latency.go:207"
+time="2025-04-15 16:06:52" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 16:10:48" level=info msg="Job vm-test-create-virtual-machines took 3m56s" file="job.go:159"
+time="2025-04-15 16:10:48" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1265ms max: 1403ms avg: 830ms" file="vmi_latency.go:382"
+time="2025-04-15 16:10:48" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1346ms max: 1448ms avg: 891ms" file="vmi_latency.go:382"
+time="2025-04-15 16:10:48" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 26696ms max: 27555ms avg: 17245ms" file="vmi_latency.go:382"
+time="2025-04-15 16:10:48" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1361ms max: 1498ms avg: 911ms" file="vmi_latency.go:382"
+time="2025-04-15 16:10:48" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 23939ms max: 24571ms avg: 14660ms" file="vmi_latency.go:382"
+time="2025-04-15 16:10:48" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 26641ms max: 27496ms avg: 17190ms" file="vmi_latency.go:382"
+time="2025-04-15 16:10:48" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 23896ms max: 24515ms avg: 14609ms" file="vmi_latency.go:382"
+time="2025-04-15 16:10:48" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1235ms max: 1365ms avg: 798ms" file="vmi_latency.go:382"
+time="2025-04-15 16:10:48" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1255ms max: 1392ms avg: 820ms" file="vmi_latency.go:382"
+time="2025-04-15 16:10:48" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1000ms max: 1000ms avg: 216ms" file="vmi_latency.go:382"
+
+Run 3
+-----
+time="2025-04-15 16:24:20" level=info msg="QPS: 1" file="job.go:310"
+time="2025-04-15 16:24:20" level=info msg="Burst: 1" file="job.go:311"
+time="2025-04-15 16:24:21" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 100 DataVolume replicas" file="create.go:78"
+time="2025-04-15 16:24:21" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-15 16:24:21" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-15 16:24:21" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-15 16:24:21" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 Secret replicas" file="create.go:78"
+time="2025-04-15 16:24:21" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-15 16:24:21" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 100 VirtualMachine replicas" file="create.go:78"
+time="2025-04-15 16:24:22" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 17:09:31" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-15 17:09:32" level=info msg="Job vm-test-create-data-volumes took 45m11s" file="job.go:159"
+time="2025-04-15 17:09:32" level=info msg="vm-test-create-data-volumes: Bound 99th: 2307000 max: 2321000 avg: 1935244" file="datavolume_latency.go:221"
+time="2025-04-15 17:09:32" level=info msg="vm-test-create-data-volumes: Running 99th: 617000 max: 625000 avg: 445736" file="datavolume_latency.go:221"
+time="2025-04-15 17:09:32" level=info msg="vm-test-create-data-volumes: Ready 99th: 2321000 max: 2343000 avg: 1957832" file="datavolume_latency.go:221"
+time="2025-04-15 17:09:32" level=info msg="vm-test-create-data-volumes: Pending 99th: 7144 max: 7651 avg: 938" file="pvc_latency.go:207"
+time="2025-04-15 17:09:32" level=info msg="vm-test-create-data-volumes: Bound 99th: 2009670 max: 2186840 avg: 837463" file="pvc_latency.go:207"
+time="2025-04-15 17:09:32" level=info msg="vm-test-create-data-volumes: Lost 99th: 1992073 max: 2185339 avg: 780798" file="pvc_latency.go:207"
+time="2025-04-15 17:09:32" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-15 17:13:27" level=info msg="Job vm-test-create-virtual-machines took 3m55s" file="job.go:159"
+time="2025-04-15 17:13:27" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1131ms max: 1160ms avg: 684ms" file="vmi_latency.go:382"
+time="2025-04-15 17:13:27" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 26831ms max: 27888ms avg: 16835ms" file="vmi_latency.go:382"
+time="2025-04-15 17:13:27" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1105ms max: 1134ms avg: 662ms" file="vmi_latency.go:382"
+time="2025-04-15 17:13:27" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1254ms max: 1299ms avg: 774ms" file="vmi_latency.go:382"
+time="2025-04-15 17:13:27" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 24305ms max: 25030ms avg: 14301ms" file="vmi_latency.go:382"
+time="2025-04-15 17:13:27" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1141ms max: 1168ms avg: 695ms" file="vmi_latency.go:382"
+time="2025-04-15 17:13:27" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1207ms max: 1247ms avg: 756ms" file="vmi_latency.go:382"
+time="2025-04-15 17:13:27" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 26876ms max: 27989ms avg: 16890ms" file="vmi_latency.go:382"
+time="2025-04-15 17:13:27" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1000ms max: 1000ms avg: 182ms" file="vmi_latency.go:382"
+time="2025-04-15 17:13:27" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 24250ms max: 24984ms avg: 14250ms" file="vmi_latency.go:382"
+----
+
+==== 1000 VM
+
+[source,bash]
+----
+Run 1
+-----
+time="2025-04-16 09:27:22" level=info msg="QPS: 1" file="job.go:310"
+time="2025-04-16 09:27:22" level=info msg="Burst: 1" file="job.go:311"
+time="2025-04-16 09:27:22" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 200 DataVolume replicas" file="create.go:78"
+time="2025-04-16 09:27:22" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-16 09:27:22" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-16 09:27:22" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-16 09:27:22" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 Secret replicas" file="create.go:78"
+time="2025-04-16 09:27:22" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-16 09:27:22" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 VirtualMachine replicas" file="create.go:78"
+time="2025-04-16 09:27:23" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-16 10:39:30" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-16 10:39:31" level=info msg="Job vm-test-create-data-volumes took 1h12m9s" file="job.go:159"
+time="2025-04-16 10:39:31" level=info msg="vm-test-create-data-volumes: Pending 99th: 5006 max: 6668 avg: 782" file="pvc_latency.go:207"
+time="2025-04-16 10:39:31" level=info msg="vm-test-create-data-volumes: Bound 99th: 3112133 max: 3283481 avg: 1301843" file="pvc_latency.go:207"
+time="2025-04-16 10:39:31" level=info msg="vm-test-create-data-volumes: Lost 99th: 2851638 max: 2984693 avg: 1170721" file="pvc_latency.go:207"
+time="2025-04-16 10:39:31" level=info msg="vm-test-create-data-volumes: Bound 99th: 3834000 max: 3890000 avg: 3132375" file="datavolume_latency.go:221"
+time="2025-04-16 10:39:31" level=info msg="vm-test-create-data-volumes: Running 99th: 1200000 max: 1267000 avg: 911289" file="datavolume_latency.go:221"
+time="2025-04-16 10:39:31" level=info msg="vm-test-create-data-volumes: Ready 99th: 3866000 max: 3920000 avg: 3178726" file="datavolume_latency.go:221"
+time="2025-04-16 10:39:32" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-16 10:47:10" level=info msg="Job vm-test-create-virtual-machines took 7m39s" file="job.go:159"
+time="2025-04-16 10:47:10" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 44320ms max: 45837ms avg: 24754ms" file="vmi_latency.go:382"
+time="2025-04-16 10:47:10" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1265ms max: 1473ms avg: 822ms" file="vmi_latency.go:382"
+time="2025-04-16 10:47:10" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1237ms max: 1455ms avg: 800ms" file="vmi_latency.go:382"
+time="2025-04-16 10:47:10" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1000ms max: 1000ms avg: 211ms" file="vmi_latency.go:382"
+time="2025-04-16 10:47:10" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 46678ms max: 48255ms avg: 27305ms" file="vmi_latency.go:382"
+time="2025-04-16 10:47:10" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1345ms max: 1541ms avg: 896ms" file="vmi_latency.go:382"
+time="2025-04-16 10:47:10" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 44278ms max: 45789ms avg: 24704ms" file="vmi_latency.go:382"
+time="2025-04-16 10:47:10" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 46731ms max: 48314ms avg: 27361ms" file="vmi_latency.go:382"
+time="2025-04-16 10:47:10" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1277ms max: 1482ms avg: 833ms" file="vmi_latency.go:382"
+time="2025-04-16 10:47:10" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1364ms max: 1539ms avg: 911ms" file="vmi_latency.go:382"
+
+Run 2
+-----
+time="2025-04-16 11:27:56" level=info msg="QPS: 1" file="job.go:310"
+time="2025-04-16 11:27:56" level=info msg="Burst: 1" file="job.go:311"
+time="2025-04-16 11:27:56" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 200 DataVolume replicas" file="create.go:78"
+time="2025-04-16 11:27:56" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-16 11:27:56" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-16 11:27:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-16 11:27:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 Secret replicas" file="create.go:78"
+time="2025-04-16 11:27:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-16 11:27:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 VirtualMachine replicas" file="create.go:78"
+time="2025-04-16 11:27:57" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-16 12:43:57" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-16 12:43:58" level=info msg="Job vm-test-create-data-volumes took 1h16m1s" file="job.go:159"
+time="2025-04-16 12:43:58" level=info msg="vm-test-create-data-volumes: Bound 99th: 4106000 max: 4212000 avg: 3185402" file="datavolume_latency.go:221"
+time="2025-04-16 12:43:58" level=info msg="vm-test-create-data-volumes: Running 99th: 1267000 max: 1297000 avg: 913089" file="datavolume_latency.go:221"
+time="2025-04-16 12:43:58" level=info msg="vm-test-create-data-volumes: Ready 99th: 4113000 max: 4224000 avg: 3232598" file="datavolume_latency.go:221"
+time="2025-04-16 12:43:58" level=info msg="vm-test-create-data-volumes: Lost 99th: 3068475 max: 3321028 avg: 1193545" file="pvc_latency.go:207"
+time="2025-04-16 12:43:58" level=info msg="vm-test-create-data-volumes: Pending 99th: 4515 max: 6480 avg: 775" file="pvc_latency.go:207"
+time="2025-04-16 12:43:58" level=info msg="vm-test-create-data-volumes: Bound 99th: 3373780 max: 3567778 avg: 1329947" file="pvc_latency.go:207"
+time="2025-04-16 12:43:58" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-16 12:51:36" level=info msg="Job vm-test-create-virtual-machines took 7m38s" file="job.go:159"
+time="2025-04-16 12:51:36" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 47721ms max: 49036ms avg: 27763ms" file="vmi_latency.go:382"
+time="2025-04-16 12:51:36" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1197ms max: 1282ms avg: 748ms" file="vmi_latency.go:382"
+time="2025-04-16 12:51:36" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1273ms max: 1393ms avg: 813ms" file="vmi_latency.go:382"
+time="2025-04-16 12:51:36" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 44988ms max: 45823ms avg: 25129ms" file="vmi_latency.go:382"
+time="2025-04-16 12:51:36" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1000ms max: 1000ms avg: 200ms" file="vmi_latency.go:382"
+time="2025-04-16 12:51:36" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1157ms max: 1243ms avg: 714ms" file="vmi_latency.go:382"
+time="2025-04-16 12:51:36" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 47671ms max: 48990ms avg: 27707ms" file="vmi_latency.go:382"
+time="2025-04-16 12:51:36" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 45034ms max: 45881ms avg: 25177ms" file="vmi_latency.go:382"
+time="2025-04-16 12:51:36" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1189ms max: 1271ms avg: 737ms" file="vmi_latency.go:382"
+time="2025-04-16 12:51:36" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1279ms max: 1367ms avg: 825ms" file="vmi_latency.go:382"
+
+Run 3
+-----
+time="2025-04-16 19:10:56" level=info msg="QPS: 1" file="job.go:310"
+time="2025-04-16 19:10:56" level=info msg="Burst: 1" file="job.go:311"
+time="2025-04-16 19:10:56" level=info msg="Job vm-test-create-data-volumes: 5 iterations with 200 DataVolume replicas" file="create.go:78"
+time="2025-04-16 19:10:56" level=info msg="QPS: 5" file="job.go:310"
+time="2025-04-16 19:10:56" level=info msg="Burst: 5" file="job.go:311"
+time="2025-04-16 19:10:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 5 NetworkAttachmentDefinition replicas" file="create.go:78"
+time="2025-04-16 19:10:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 Secret replicas" file="create.go:78"
+time="2025-04-16 19:10:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 1 Secret replicas" file="create.go:78"
+time="2025-04-16 19:10:56" level=info msg="Job vm-test-create-virtual-machines: 5 iterations with 200 VirtualMachine replicas" file="create.go:78"
+time="2025-04-16 19:10:57" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-16 20:24:44" level=info msg="Pausing for 1s before finishing job" file="job.go:153"
+time="2025-04-16 20:24:45" level=info msg="Job vm-test-create-data-volumes took 1h13m49s" file="job.go:159"
+time="2025-04-16 20:24:45" level=info msg="vm-test-create-data-volumes: Pending 99th: 6606 max: 8261 avg: 879" file="pvc_latency.go:207"
+time="2025-04-16 20:24:45" level=info msg="vm-test-create-data-volumes: Bound 99th: 3144659 max: 3249056 avg: 1294388" file="pvc_latency.go:207"
+time="2025-04-16 20:24:45" level=info msg="vm-test-create-data-volumes: Lost 99th: 2862020 max: 2982785 avg: 1162780" file="pvc_latency.go:207"
+time="2025-04-16 20:24:45" level=info msg="vm-test-create-data-volumes: Bound 99th: 3874000 max: 3953000 avg: 3120556" file="datavolume_latency.go:221"
+time="2025-04-16 20:24:45" level=info msg="vm-test-create-data-volumes: Running 99th: 1196000 max: 1232000 avg: 914988" file="datavolume_latency.go:221"
+time="2025-04-16 20:24:45" level=info msg="vm-test-create-data-volumes: Ready 99th: 3891000 max: 3965000 avg: 3164551" file="datavolume_latency.go:221"
+time="2025-04-16 20:24:46" level=info msg="0/5 iterations completed" file="create.go:117"
+time="2025-04-16 20:32:24" level=info msg="Job vm-test-create-virtual-machines took 7m39s" file="job.go:159"
+time="2025-04-16 20:32:24" level=info msg="vm-test-create-virtual-machines: VMIScheduling 99th: 1357ms max: 1413ms avg: 881ms" file="vmi_latency.go:382"
+time="2025-04-16 20:32:24" level=info msg="vm-test-create-virtual-machines: VMIPending 99th: 1215ms max: 1304ms avg: 771ms" file="vmi_latency.go:382"
+time="2025-04-16 20:32:24" level=info msg="vm-test-create-virtual-machines: PodInitialized 99th: 1334ms max: 1405ms avg: 869ms" file="vmi_latency.go:382"
+time="2025-04-16 20:32:24" level=info msg="vm-test-create-virtual-machines: VMReady 99th: 48153ms max: 49742ms avg: 28126ms" file="vmi_latency.go:382"
+time="2025-04-16 20:32:24" level=info msg="vm-test-create-virtual-machines: PodCreated 99th: 1242ms max: 1330ms avg: 794ms" file="vmi_latency.go:382"
+time="2025-04-16 20:32:24" level=info msg="vm-test-create-virtual-machines: VMICreated 99th: 1000ms max: 1000ms avg: 200ms" file="vmi_latency.go:382"
+time="2025-04-16 20:32:24" level=info msg="vm-test-create-virtual-machines: VMIScheduled 99th: 45321ms max: 46503ms avg: 25503ms" file="vmi_latency.go:382"
+time="2025-04-16 20:32:24" level=info msg="vm-test-create-virtual-machines: VMIRunning 99th: 48103ms max: 49687ms avg: 28069ms" file="vmi_latency.go:382"
+time="2025-04-16 20:32:24" level=info msg="vm-test-create-virtual-machines: PodPodScheduled 99th: 1256ms max: 1339ms avg: 805ms" file="vmi_latency.go:382"
+time="2025-04-16 20:32:24" level=info msg="vm-test-create-virtual-machines: PodContainersReady 99th: 45278ms max: 46456ms avg: 25454ms" file="vmi_latency.go:382"
+----

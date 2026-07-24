@@ -1,0 +1,130 @@
+= Overview
+
+This repository contains link:https://github.com/kube-burner/kube-burner/tree/main[kube-burner] configurations and scripts for scaling a cluster with workloads (container pods or virtual machines).
+
+[cols="1,4",options="header"]
+|===
+| Config | Description
+| link:./vm-load-config.adoc[Virtual machines load]
+a|
+- create virtual machines to fill up a cluster:
+   *** the number of virtual machines deployable per cluster depends on factors such as CPU, memory, disk space, and overcommit rato.
+   *** see https://citi-my.sharepoint.com/:x:/r/personal/bk49818_citi_com/_layouts/15/doc2.aspx?sourcedoc=%7B67A141D7-0C8C-44EA-9B0D-C742E8161D21%7D&file=virt-sizing.xlsx&action=default&mobileredirect=true for sizing guide
+
+| link:./churn-dv.adoc[Churn DataVolumes]
+a|
+- create DataVolumes across multiple namespaces, then churn 30% of the dataVolumes (delete and recreate).
+
+| link:./openshift-scale.adoc[Synthetic load]
+a|
+- create synthetic load (secrets, configMaps, services, serviceAccounts, roles, roleBindings, zero replica deployment, and virtual machines in Halted state) on the cluster, to stress the api server and kubelets.
+|===
+
+== Issues
+
+- the MutatingAdmissionWebhook timed out when too many clone dataVolumes are created concurrently:
+  ** `time="2025-03-07 19:29:30" level=error msg="Error creating object DataVolume/vm-test-3-007-rootdisk in namespace vm-test-3: Internal error occurred: admission plugin \"MutatingAdmissionWebhook\" failed to complete mutation in 13s" file="create.go:281"`
+  ** the webhook backend (oc -n openshift-cnv get deployment cdi-apiserver) has only one replica.
+  ** the craete data volumes job is configured at rate of 2 per second (`qps: 2, burst: 2`).
+
+== Scripts
+
+[cols="1,4",options="header"]
+|===
+| Script | Description
+
+| link:./scripts/batch-vm-create.sh[batch-vm-create.sh]
+a|
+- deploy VMs in batch of 30.
+
+| link:./scripts/batch-vm-delete.sh[batch-vm-delete.sh]
+a|
+- delete all VMs that were created in in batches.
+
+| link:./scripts/ping-vm.py[ping-vm.py]
+a|
+- the script retrieves the lits of VMs, with names matching an user defined prefix (default to `vm-test`, customize with `VM_PREFIX` environment variable), and ping all the VMs in parallel to determine reachability.
+- original bash version of the script: [ping-vm.sh](./scripts/archived/ping-vm.sh); the bash script pings the VMs serially, so take longer time to complete the ping sweep.
+
+| link:./scripts/stress-test.py[stress-test.py]
+a|
+- the script retrieves the list of VMs, with names matching an user defined prefix (default to `vm-test`, customize with `VM_PREFIX` environment variable), and starts the `stress` test in each VM.
+- the script expects one of the following options:
+  ** `start`: start stress test
+  ** `stop`: stop stress test
+  ** `status`: check if stress test is running
+- the `stress` test default config: `--cpu 2 --vm 1 --vm-bytes 10G --vm-stride 4096 --vm-keep --hdd 1 --hdd-bytes 1G --io 1 --timeout 10800`
+  ** the config can be customize by setting the `STRESS_OPTIONS` environment variable.
+- the link:https://www.geeksforgeeks.org/linux-stress-command-with-examples/[stress tool] must already be installed on the VMs.
+- original bash version of the script: [stress-test.sh](./scripts/archived/stress-test.sh); the bash script starts stress test on the VMs serially, so take longer time to complete the sweep.
+
+| link:./scripts/network-traffic.py[network-traffic.py]
+a|
+- the script retrieves the lits of VMs, with names matching an user defined prefix (default to `vm-test`, customize with `VM_PREFIX` environment variable), and starts the `iperf` test in each VM.
+- the script expects one of the following options:
+  ** `start`: start iperf traffic
+  ** `stop`: stop iperf traffic
+  ** `status`: check iperf test status
+- the `iperf` test default config: `--enhanced --bandwidth=100m --output=iperf.log --interval=60 --time=10800`
+  ** the config can be customize by setting the `IPERF_OPTIONS` environment variable.
+- the link:ttps://iperf.fr/[iperf toool] must already be installed on the VMs.
+- original bash version of the script: link:./scripts/archived/network-traffic.sh[network-traffic.sh]; the bash script starts iperf test on the VMs serially, so take longer time to complete the sweep.
+
+| link:./scripts/http-siege.py[http-siege.py]
+a|
+- the script retrieves the lits of VMs, with names matching an user defined prefix (default to `vm-test`, customize with `VM_PREFIX` environment variable), and starts the `siege` test in each VM.
+- the script expects one of the following options:
+  ** `start`: start http siege
+  **`stop`: stop http siege
+  ** `status`: check http siege test status
+- the `siege` test default config: `--concurrent 10 --benchmark --json-output --time 3h`
+  ** the config can be customize by setting the `SIEGE_OPTIONS` environment variable.
+- the link:https://github.com/JoeDog/siege/[siege tool] must already be installed on the VMs.
+- original bash version of the script: link:./scripts/archived/http-siege.sh[http-siege.sh]; the bash script starts http siege test on the VMs serially, so take longer time to complete the sweep.
+
+| link:./scripts/generate-random-load.py[generate-random-load.py]
+a|
+- the script starts multiple sub-processes that generates random CPU and memory load on the VM.
+
+| link:./scripts/random-load.py[random-load.py]
+a|
+- the script retrieves the list of VMs, with names matching an user defined prefix (default to `vm-test`, customize with `VM_PREFIX` environment variable), and starts the link:./scripts/generate-random-load.py[generate-random-load.py] on each VM.
+- the script expects one of the following options:
+  ** `start`: start random cpu and memory load
+  ** `stop`: stop random cpu and memory load
+  ** `status`: check random cpu and memory load status
+
+| link:./scripts/released-pv-check.sh[released-pv-check.sh]
+a|
+- the script retrieves the list of PV in `Released`, and checks if pvc `claimRef` exist.
+- if the `delete` optional parameter is provided, the `Released` PV is deleted.
+
+| link:./scripts/simple-http-server.py[simple-http-server.py]
+a|
+- http server on port 8888.
+- the server returns CPU and memory usage of the VM.
+- the http server is installed and run on all VM deployed by the link:./vm-load-config.yaml[kube-burner config].
+
+| link:./scripts/operate-on-vm.sh[operate-on-vm.sh]
+a|
+- the script expects two or more parameters:
+  ** the first parameter is the operation to perform on the VMs:
+     *** `start`: start VMs
+     *** `stop`: stop VMs
+     *** `restart`: restart VMs
+     *** `migrate`: migrate VMs
+  ** the subsequent parameters are space delimited list of VMs to operate upon: `<namespace>/<vm-name> <namespace>/<vm-name> <namespace>/<vm-name> ...`
+
+| link:./scripts/fix-bad-vm.sh[fix-bad-vm.sh]
+a|
+- the script retrieves the lits of VMs, with names matching an user defined prefix (default to `vm-test`, customize with `VM_PREFIX` environment variable); for VMs in bad" state, the script attempts to:
+  ** start the VM if it is not running
+  ** restart the VM if it has no IP address
+  ** migrate the VM if if has IP address but not reachable
+|===
+
+== References
+
+- https://www.redhat.com/en/blog/introducing-kube-burner-a-tool-to-burn-down-kubernetes-and-openshift
+- https://kube-burner.github.io/kube-burner/latest/
+- https://github.io/kube-burner/kube-burner/

@@ -1,0 +1,12 @@
+[
+  {
+    "op": "add",
+    "path": "/metadata/labels/zz-json-patch",
+    "value": "dummy-label"
+  },
+  {
+    "op": "add",
+    "path": "/metadata/annotations/zz-json-patch",
+    "value": "dummy-annotation"
+  }
+]

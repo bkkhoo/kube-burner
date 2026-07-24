@@ -1,0 +1,18 @@
+{{- $vlan := (index .vlanIDs (sub .Replica 1)) }}      # .Replica start from 1. while array index start from 0
+{{- $nad := (printf "vm-network-vlan-%d" $vlan) }}
+---
+apiVersion: k8s.cni.cncf.io/v1
+kind: NetworkAttachmentDefinition
+metadata:
+  name: {{ $nad }}
+spec:
+  config: |
+    {
+      "cniVersion": "0.3.1",
+      "name": "{{ $nad }}",
+      "netAttachDefName": "{{ .namePrefix }}-{{ .Iteration }}/{{ $nad }}",
+      "type": "ovn-k8s-cni-overlay",
+      "topology": "localnet",
+      "vlanID": {{ $vlan }}
+    }
+...

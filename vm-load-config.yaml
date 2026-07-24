@@ -1,0 +1,176 @@
+# set the variables from environment variable
+{{- $baseNamespace := .KB_BASE_NAMESPACE }}
+
+# declare defaults; note the use of ':=' operator to declare and initialize the variable
+{{- $numberOfNamespaces := 5 }}
+{{- $vmPerNamespace := 5 }}
+{{- $preprovDv := "false" }}
+{{- $vmCpu := 2 }}
+{{- $vmMemory := "8Gi" }}
+{{- $bootSource := "soe9-efi-ansible" }}
+{{- $bootSourceNamespace := "openshift-virtualization-os-images" }}
+{{- $ownerSoeId := "bk49818" }}
+{{- $appDisk := "true" }}
+{{- $macPrefix := "02:3d:91" }}
+{{- $startIp := 30 }}
+{{- $nodeSelectorKey := "<none>" }}
+{{- $nodeSelectorValue := "<none>" }}
+{{- $promEndpoint := "<none>" }}
+{{- $promToken := "<none>" }}
+{{- $volSerialNo := "XXX888XXX" }}
+
+# change the defaults in environment variables exist; note the use of '=' operator which reassign value to existing variable
+{{- if index . "KB_NUM_NAMESPACES" }} {{ $numberOfNamespaces = (.KB_NUM_NAMESPACES | atoi) }} {{ end }}
+{{- if index . "KB_VM_PER_NAMESPACE" }} {{ $vmPerNamespace = .KB_VM_PER_NAMESPACE }} {{ end }}
+{{- if index . "KB_PREPROVISION_DV" }} {{ $preprovDv = .KB_PREPROVISION_DV }} {{ end }}
+{{- if index . "KB_VM_CPU" }} {{ $vmCpu = .KB_VM_CPU }} {{ end }}
+{{- if index . "KB_VM_MEMORY" }} {{ $vmMemory = .KB_VM_MEMORY }} {{ end }}
+{{- if index . "KB_BOOT_SOURCE" }} {{ $bootSource = .KB_BOOT_SOURCE }} {{ end }}
+{{- if index . "KB_BOOT_SOURCE_NAMESPACE" }} {{ $bootSourceNamespace = .KB_BOOT_SOURCE_NAMESPACE }} {{ end }}
+{{- if index . "KB_OWNER_SOE_ID" }} {{ $ownerSoeId = .KB_OWNER_SOE_ID }} {{ end }}
+{{- if index . "KB_APP_DISK" }} {{ $appDisk = .KB_APP_DISK }} {{ end }}
+{{- if index . "KB_MAC_PREFIX" }} {{ $macPrefix = .KB_MAC_PREFIX }} {{ end }}
+{{- if index . "KB_START_IP" }} {{ $startIp = .KB_START_IP }} {{ end }}
+{{- if index . "KB_NODE_SELECTOR_KEY" }} {{ $nodeSelectorKey = .KB_NODE_SELECTOR_KEY }} {{ end }}
+{{- if index . "KB_NODE_SELECTOR_VALUE" }} {{ $nodeSelectorValue = .KB_NODE_SELECTOR_VALUE }} {{ end }}
+{{- if index . "KB_PROM_ENDPOINT" }} {{ $promEndpoint = .KB_PROM_ENDPOINT }} {{ end }}
+{{- if index . "KB_PROM_TOKEN" }} {{ $promToken = .KB_PROM_TOKEN }} {{ end }}
+
+# if data volumes are preprovisioned, creating VMs and waiting for them to reach Running state should not take very long, usually less than a few minutes
+# if data volumes are provisioned as part of VMs creation (using spec.dataVolumeTemplates), VMs would take long time to reach Running state, as data volumes cloning takes time
+{{- $vmMaxWait := "20h" }}
+{{- if eq $preprovDv "true" }} {{ $vmMaxWait = "30m" }} {{ end }}
+---
+global:
+  gc: false.  # do not clean up the resources when the jobs complete
+  measurements:
+    - name: vmiLatency
+    - name: dataVolumeLatency
+    - name: pvcLatency
+
+metricsEndpoints:
+  - indexer:
+      type: local
+{{ if not (or (eq $promEndpoint "<none>") (eq $promToken "<none>")) }}
+    endpoint: {{ $promEndpoint }}
+    token: {{ $promToken }}
+    metrics:
+      - metrics.yaml
+{{ end }}
+
+jobs:
+  {{ if eq $preprovDv "true" }}
+  - name: {{ printf "%s-%s" $baseNamespace "create-data-volumes" }}
+    jobIterations: {{ $numberOfNamespaces }}
+    jobType: create
+    preLoadImages: false
+    qps: 1                               # limit object creation queries per second; set to 1 to avoid MutatingAdmissionWebhook
+    burst: 1                             # max burst for throttle
+    namespacedIterations: true           # create namespace per iteration
+    namespace: {{ $baseNamespace }}      # base namespace name; all namespaces created will have this prefix
+    verifyObjects: true                  # veviry object count after running each job
+    waitWhenFinished: true               # wait for all vmi to be in ready state
+    podWait: false                       # does not need to wait for pod be running, since we wait for vmi to be running
+    maxWaitTimeout: 20h                  # max wait timeout per namespace
+    cleanup: true                        # clean up previous execution
+    jobPause: 1s                         # need this pause so that the jobs are run sequentially
+    objects:
+      - objectTemplate: templates/vm-load/data-volume-root.yaml
+        replicas: {{ $vmPerNamespace }}
+        waitOptions:
+          kind: DataVolume
+          customStatusPaths:
+            - key: '(.conditions[] | select(.type == "Ready")).status'
+              value: "True"
+        inputVars:
+          namePrefix: {{ $baseNamespace }}
+          bootSource: {{ $bootSource }}
+          bootSourceNamespace: {{ $bootSourceNamespace }}
+          ownerSoeId: {{ $ownerSoeId }}
+      {{ if eq $appDisk "true" }}
+      - objectTemplate: templates/vm-load/data-volume-app.yaml
+        replicas: {{ $vmPerNamespace }}
+        waitOptions:
+          kind: DataVolume
+          customStatusPaths:
+            - key: '(.conditions[] | select(.type == "Ready")).status'
+              value: "True"
+        inputVars:
+          namePrefix: {{ $baseNamespace }}
+          ownerSoeId: {{ $ownerSoeId }}
+      {{ end }}
+  {{ end }}
+  - name: {{ printf "%s-%s" $baseNamespace "create-virtual-machines" }}
+    jobIterations: {{ $numberOfNamespaces }}
+    jobType: create
+    preLoadImages: false
+    qps: 5                               # limit object creation queries per second
+    burst: 5                             # max burst for throttle
+    namespacedIterations: true           # create namespace per iteration
+    namespace: {{ $baseNamespace }}      # base namespace name; all namespaces created will have this prefix
+    verifyObjects: true                  # veviry object count after running each job
+    waitWhenFinished: true               # wait for all vmi to be in ready state
+    podWait: false                       # does not need to wait for pod be running, since we wait for vmi to be running
+    maxWaitTimeout: {{ $vmMaxWait }}     # max wait timeout per namespace
+    cleanup: true                        # clean up previous execution
+    # jobPause: 1s                         # need this pause so that the jobs are run sequentially
+    objects:
+      - objectTemplate: templates/vm-load/network-attachment-definition.yaml
+        replicas: 6                      # number must match length of inputVrs.vlanIDs
+        inputVars:
+          namePrefix: {{ $baseNamespace }}
+          vlanIDs:                       # number of vlans assigned to the cluster
+            - 102
+            - 103
+            - 104
+            - 105
+            - 106
+            - 101
+      - objectTemplate: templates/vm-load/vm-specific-secret.yaml
+        replicas: {{ $vmPerNamespace }}
+        inputVars:
+          namePrefix: {{ $baseNamespace }}
+          volSerialNo: {{ $volSerialNo }}
+      - objectTemplate: templates/vm-load/vm-shared-secret.yaml
+        replicas: 1
+        inputVars:
+          volSerialNo: {{ $volSerialNo }}
+      - objectTemplate: templates/vm-load/virtual-machine.yaml
+        replicas: {{ $vmPerNamespace }}
+        inputVars:
+          namePrefix: {{ $baseNamespace }}
+          preprovisonDV: "{{ $preprovDv }}"
+          ownerSoeId: {{ $ownerSoeId }}
+          vmCpu: {{ $vmCpu }}
+          vmMemory: {{ $vmMemory }}
+          bootSource: {{ $bootSource }}
+          bootSourceNamespace: {{ $bootSourceNamespace }}
+          volSerialNo: {{ $volSerialNo }}
+          appDisk: "{{ $appDisk }}"
+          nodeSelectorKey: {{ $nodeSelectorKey }}
+          nodeSelectorValue: {{ $nodeSelectorValue }}
+          macPrefix:  {{ $macPrefix }}
+          vlanIDs:                       # number of vlans assigned to the cluster
+            - 102
+            - 103
+            - 104
+            - 105
+            - 106
+            - 101
+          firstIpOctet: 10               # 1st octet of the ip address
+          secondIpOctet:                 # 2nd octet of the ip address, the number of entries must match inputVars.vlanIDs
+            - 226
+            - 226
+            - 226
+            - 226
+            - 226
+            - 95
+          thirdIpOctet:                  # 3rd octet of the ip address, the number of entries must match inputVars.vlanIDs
+            - 167
+            - 168
+            - 169
+            - 170
+            - 171
+            - 159
+          beginLastIpOctet: {{ $startIp }}
+...

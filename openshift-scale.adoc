@@ -1,0 +1,135 @@
+= Overview
+
+The link:./openshift-scale-config.yaml[kube-burner config] performs the following:
+
+- creates `KB_NUM_NAMESPACES` of namespaces (default 1000) each having:
+  ** 10 ServiceAccounts.
+  ** 10 Secrets.
+  ** 10 ConfigMaps.
+  ** 10 Routes.
+  ** 10 Roles.
+  ** 10 RoleBindings.
+  ** 1 LimitRange.
+  ** 1 ResourceQuota.
+  ** 1 NetworkPolicy.
+  ** 1 UserDefinedNetwork.
+- creates 5 deployments with 1 replica for up to 20 namespaces.
+- optionally, churn resources:
+  ** creates additional `KB_NUM_NAMESPACES` of namespaces with the same number of resources per namespace.
+  ** churns (delete and recreate) `KB_CHURN_PERCENT` percent (default 20) of the namespaces for `KB_CHURN_DURATION` (default 30m).
+- gets/reads details of the resources created.
+- patches the resources created, adding and removing labels and annotations.
+- deletes resources created in each namespaces.
+- deletes all namespaces.
+
+== Usage
+
+Set the following environment variables to effect how `kube-burner` deploys the resources.
+
+[cols="2,1,1,4",options="header"]
+|===
+| Environment Variable
+| Required
+| Default
+| Description
+
+| `KB_BASE_NAMESPACE`
+| no
+| zz-test
+| Create namespace(s) with this prefix
+
+| `KB_NUM_NAMESPACES`
+| no
+| 1000
+| Number of namespaces
+
+| `KB_QPS`
+| no
+| 50
+| Limit object creation queries per second
+
+| `KB_BURST`
+| no
+| 50
+| Maximum burst for throttle
+
+| `KB_CHURN`
+| no
+| false
+| Churn (delete and recreate) a percentage the resources
+
+| `KB_CHURN_PERCENT`
+| no
+| 20
+| Percentage of namespaces to churn
+
+| `KB_CHURN_DURATION`
+| no
+| 30m
+| Duration to churn (delete and recreate) the resources
+
+| `KB_DELETE_RESOURCES`
+| no
+| true
+| Control whether to delete the resources created
+
+| `KB_PROM_ENDPOINT` `KB_PROM_TOKEN`
+| no
+| <none>
+| Prometheus endpoint and bearer token for metrics scrapping; both environment variables must be set to enable metrics scrapping
+|===
+
+=== Optionally Setup Environment Variables
+
+Optional environment variables:
+
+[source,bash]
+----
+export KB_BASE_NAMESPACE=zz-test
+export KB_NUM_NAMESPACES=50
+export KB_QPS=200
+export KB_BURST=200
+export KB_CHURN=false
+export KB_CHURN_PERCENT=20
+export KB_CHURN_DURATION=30m
+export KB_DELETE_RESOURCES=true
+export KB_PROM_ENDPOINT="https://$(oc -n openshift-monitoring get route prometheus-k8s -o jsonpath='{.spec.host}')"
+export KB_PROM_TOKEN=$(oc whoami --show-token)
+----
+
+=== Launch Scale Test
+
+[source,bash]
+----
+time kube-burner init --skip-log-file --config openshift-scale-config.yaml
+----
+
+=== Optionally Remove Resources Created by Test
+
+[source,bash]
+----
+kube-burner destroy --skip-log-file --config openshift-scale-config.yaml
+----
+
+[NOTE]
+====
+- the config removes the resources created, unless `KB_DELETE_RESOURCES` environment variable is set to `false`.
+- `kube-burner` removes resources created by previous run.
+====
+
+== Using ServiceAccount Token for Metrics
+
+Instead of using the current user's access token, use a serviceAccount token:
+
+[source,bash]
+----
+# create a namespace for the service account
+oc create ns kube-burner
+
+oc -n kube-burner create sa kube-burner
+
+oc -n kube-burner adm policy add-cluster-role-to-user cluster-monitoring-view -z kube-burner
+
+# create token valid for 10 days; default token is valid for 1 hour
+export KB_PROM_TOKEN=$(oc -n kube-burner create token kube-burner --duration=864000s)
+----

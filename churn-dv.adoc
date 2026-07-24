@@ -1,0 +1,61 @@
+= Overview
+
+The link:./churn-dv-config.yaml[kube-burner config] churns (delete and recreate) 30% of the DataVolumes.
+
+== Usage
+
+Set the following environment variables to effect how `k`ube-burner` deploys the VMs.
+
+[cols="2,1,1,4",options="header"]
+|===
+| Environment Variable
+| Required
+| Default
+| Description
+
+| `KB_BOOT_SOURCE`
+| no
+| soe9-efi-ansible
+| name of the boot source (dataSource)
+
+| `KB_BOOT_SOURCE_NAMESPACE`
+| no
+| openshift-virtualization-os-images
+| namespace where boot source (dataSource) is located
+
+| `KB_BOOT_SOURCE_NAMESPACE`
+| no
+| openshift-virtualization-os-images
+| namespace where boot source (dataSource) is located
+
+| `KB_PROM_ENDPOINT` `KB_PROM_TOKEN`
+| no
+| <none>
+| prometheus endpoint and bearer token for metrics scrapping; both environment variables must be set to enable metrics scrapping
+|===
+
+===  Setup environment variables
+
+Optional environment variables:
+
+[source,bash]
+----
+export KB_BOOT_SOURCE=soe8-efi-ansible
+export KB_BOOT_SOURCE_NAMESPACE=openshift-virtualization-os-images
+export KB_PROM_ENDPOINT="https://$(oc -n openshift-monitoring get route prometheus-k8s -o jsonpath='{.spec.host}')"
+export KB_PROM_TOKEN=$(oc whoami --show-token)
+----
+
+=== Deploy
+
+[source,bash]
+----
+time kube-burner init --skip-log-file --config churn-dv-config.yaml
+----
+
+=== Optionally Remove Resources Created by Test
+
+[source,bash]
+----
+kube-burner destroy --skip-log-file --uuid=$(oc get ns dv-test-0 -o jsonpath='{.metadata.labels.kube-burner-uuid}')
+----

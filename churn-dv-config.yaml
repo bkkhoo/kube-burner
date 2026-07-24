@@ -1,0 +1,93 @@
+# declare defaults; note the use of ':=' operator to declare and initialize the variable
+{{- $baseNamespace := "dv-test" }}
+{{- $numberOfNamespaces := 10 }}
+{{- $dvPerNamespace := 2 }}
+{{- $bootSource := "soe9-efi-ansible" }}
+{{- $bootSourceNamespace := "openshift-virtualization-os-images" }}
+{{- $ownerSoeId := "dummy" }}
+{{- $promEndpoint := "<none>" }}
+{{- $promToken := "<none>" }}
+
+# change the defaults in environment variables exist; note the use of '=' operator which reassign value to existing variable
+{{- if index . "KB_BOOT_SOURCE" }} {{ $bootSource = .KB_BOOT_SOURCE }} {{ end }}
+{{- if index . "KB_BOOT_SOURCE_NAMESPACE" }} {{ $bootSourceNamespace = .KB_BOOT_SOURCE_NAMESPACE }} {{ end }}
+{{- if index . "KB_PROM_ENDPOINT" }} {{ $promEndpoint = .KB_PROM_ENDPOINT }} {{ end }}
+{{- if index . "KB_PROM_TOKEN" }} {{ $promToken = .KB_PROM_TOKEN }} {{ end }}
+
+---
+global:
+  gc: false
+  # measurements:
+  #   - name: podLatency
+  #   - name: vmiLatency
+  #   - name: dataVolumeLatency
+  #   - name: pvcLatency
+
+metricsEndpoints:
+  - indexer:
+      type: local
+{{ if not (or (eq $promEndpoint "<none>") (eq $promToken "<none>")) }}
+    endpoint: {{ $promEndpoint }}
+    token: {{ $promToken }}
+    metrics:
+      - metrics.yaml
+{{ end }}
+
+jobs:
+  - name: create-data-volumes
+    jobIterations: {{ $numberOfNamespaces }}
+    jobType: create
+    preLoadImages: false
+    qps: 2                               # limit object creation queries per second; set to 1 to avoid MutatingAdmissionWebhook
+    burst: 2                             # max burst for throttle
+    namespacedIterations: true
+    namespace: {{ $baseNamespace }}
+    verifyObjects: true
+    waitWhenFinished: false
+    podWait: false
+    maxWaitTimeout: 20h
+    churn: true
+    churnCycles: 9999999
+    churnDuration: 30m
+    churnPercent: 30
+    churnDelay: 30s
+    churnDeletionStrategy: gvr           # churn objects within namespaces
+    cleanup: true                        # clean up previous execution
+    jobPause: 1s
+    objects:
+      - objectTemplate: templates/vm-load/data-volume-root.yaml
+        replicas: {{ $dvPerNamespace }}
+        waitOptions:
+          kind: DataVolume
+          customStatusPaths:
+            - key: '(.conditions[] | select(.type == "Ready")).status'
+              value: "True"
+        inputVars:
+          namePrefix: {{ $baseNamespace }}
+          bootSource: {{ $bootSource }}
+          bootSourceNamespace: {{ $bootSourceNamespace }}
+          ownerSoeId: {{ $ownerSoeId }}
+
+  - name: delete-data-volumes
+    jobIterations: 1
+    jobType: delete
+    qps: 2
+    burst: 2
+    waitForDeletion: true
+    jobPause: 1s
+    objects:
+      - apiVersion: cdi.kubevirt.io/v1beta1
+        kind: DataVolume
+        labelSelector: {kube-burner-job: create-data-volumes }
+
+  - name: delete-namespace
+    jobIterations: 1
+    jobType: delete
+    qps: 2
+    burst: 2
+    waitForDeletion: true
+    objects:
+      - apiVersion: v1
+        kind: Namespace
+        labelSelector: {kube-burner-job: create-data-volumes }
+...

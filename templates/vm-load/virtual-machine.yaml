@@ -1,0 +1,172 @@
+{{- $vmName := (printf "%s-%d-%03d" .namePrefix .Iteration .Replica) }}
+{{- $secondIp := (index .secondIpOctet .Iteration) }}
+{{- $thirdIp := (index .thirdIpOctet .Iteration) }}
+{{- $lastIp := (add .Replica .beginLastIpOctet) }}
+{{- $ipAddress := (printf "%v.%v.%v.%v/24" .firstIpOctet $secondIp $thirdIp $lastIp) }}
+{{- $defaultRouter := (printf "%v.%v.%v.1" .firstIpOctet $secondIp $thirdIp) }}
+{{- $macAddress := (printf "%v:%02x:%02x:%02x" .macPrefix $secondIp $thirdIp $lastIp) }}
+{{- $nad := (printf "vm-network-vlan-%d" (index .vlanIDs .Iteration)) }}
+---
+apiVersion: kubevirt.io/v1
+kind: VirtualMachine
+metadata:
+  annotations:
+    description: Created from soe-rhel9-ansible jinja2 template
+    vm.cti.ppas/expire-datetime: "2028-01-01T01:01:01Z"       # dummy expire date for the vm
+    vm.cti.ppas/provision-datetime: "2025-03-01T01:01:01Z"    # dummy provision date for the vm
+  labels:
+    app: {{ $vmName }}
+    kubevirt.io/domain: {{ $vmName }}
+    os.template.kubevirt.io/rhel: "true"
+    owner-soeid: {{ .ownerSoeId }}
+    vm.kubevirt.io/template: citi-soe-rhel9-ansible
+    vm.network.default: {{ $nad }}
+    vm.network.fqdn: {{ $vmName }}.nam.nsroot.net
+    vm.network.internet-proxy: disabled
+    vm.os: rhel9
+    vm.os.family: linux
+  name: {{ $vmName }}
+spec:
+{{- if ne .preprovisonDV "true" }}
+  dataVolumeTemplates:
+    - apiVersion: cdi.kubevirt.io/v1beta1
+      kind: DataVolume
+      metadata:
+        creationTimestamp: null
+        labels:
+          kubevirt.io/domain: {{ $vmName }}
+        name: {{ $vmName }}-rootdisk
+      spec:
+        sourceRef:
+          kind: DataSource
+          name: {{ .bootSource }}
+          namespace: {{ .bootSourceNamespace }}
+        storage:
+          resources: {}
+    {{ if eq .appDisk "true" }}
+    - apiVersion: cdi.kubevirt.io/v1beta1
+      kind: DataVolume
+      metadata:
+        creationTimestamp: null
+        labels:
+          kubevirt.io/domain: {{ $vmName }}
+        name: {{ $vmName }}-app-vol
+      spec:
+        source:
+          blank: {}
+        storage:
+          resources:
+            requests:
+              storage: 8Gi
+    {{ end }}
+{{ end }}
+  runStrategy: RerunOnFailure
+  template:
+    metadata:
+      annotations:
+        vm.kubevirt.io/os: rhel9
+        vm.kubevirt.io/workload: server
+      labels:
+        app: {{ $vmName }}
+        kubevirt.io/domain: {{ $vmName }}
+        os.template.kubevirt.io/rhel: "true"
+        owner-soeid: {{ .ownerSoeId }}
+        vm.kubevirt.io/template: citi-soe-rhel9-ansible
+        vm.network.default: {{ $nad }}
+        vm.network.fqdn: {{ $vmName }}.nam.nsroot.net
+        vm.network.internet-proxy: disabled
+        vm.os: rhel9
+        vm.os.family: linux
+    spec:
+{{ if not (or (eq .nodeSelectorKey "<none>") (eq .nodeSelectorValue "<none>")) }}
+      nodeSelector:
+        {{ .nodeSelectorKey }}: {{ .nodeSelectorValue }}
+{{ end }}
+      architecture: amd64
+      domain:
+        cpu:
+          cores: {{ .vmCpu }}
+          sockets: 1
+          threads: 1
+        devices:
+          disks:
+            - bootOrder: 1
+              disk:
+                bus: virtio
+              name: rootdisk
+            - bootOrder: 2
+              disk:
+                bus: virtio
+              name: cloudinitdisk
+            - disk: {}
+              name: vm-shared-secret
+              serial: {{ .volSerialNo }}
+            {{ if eq .appDisk "true" }}
+            - disk:
+                bus: virtio
+              name: app
+            {{ end }}
+          interfaces:
+            - bridge: {}
+              macAddress: "{{ $macAddress }}"
+              model: virtio
+              name: default
+          rng: {}
+        features:
+          acpi: {}
+          smm:
+            enabled: true
+        firmware:
+          bootloader:
+            efi: {}
+        machine:
+          type: q35
+        memory:
+          guest: {{ .vmMemory }}
+        resources: {}
+      networks:
+        - multus:
+            networkName: {{ $nad }}
+          name: default
+      terminationGracePeriodSeconds: 180
+      volumes:
+        - secret:
+            secretName: vm-shared-secret
+          name: vm-shared-secret
+        - cloudInitNoCloud:
+            networkData: |
+              version: 2
+              ethernets:
+                enp1s0:
+                  dhcp4: false
+                  addresses:
+                    - {{ $ipAddress }}
+                  nameservers:
+                    search:
+                      - nam.nsroot.net
+                      - apac.nsroot.net
+                      - eur.nsroot.net
+                      - lac.nsroot.net
+                      - jpn.nsroot.net
+                    addresses:
+                      - 192.193.215.65
+                      - 192.193.215.69
+                      - 192.193.215.73
+                  routes:
+                    - to: 0.0.0.0/0
+                      via: {{ $defaultRouter }}
+                      metric: 100
+                      on-link: true
+            secretRef:
+              name: {{ $vmName }}-cloudinit-userdata
+          name: cloudinitdisk
+        - dataVolume:
+            name: {{ $vmName }}-rootdisk
+          name: rootdisk
+        {{ if eq .appDisk "true" }}
+        - dataVolume:
+            # hotpluggable: true        # disk hot plug only supported for scsi disk
+            name: {{ $vmName }}-app-vol
+          name: app
+        {{ end }}
+...

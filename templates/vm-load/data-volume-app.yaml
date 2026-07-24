@@ -1,0 +1,19 @@
+---
+{{- $vmName := (printf "%s-%d-%03d" .namePrefix .Iteration .Replica) }}
+apiVersion: cdi.kubevirt.io/v1beta1
+kind: DataVolume
+metadata:
+  labels:
+    app: {{ $vmName }}
+    kubevirt.io/domain: {{ $vmName }}
+    owner-soeid: {{ .ownerSoeId }}
+  name: {{ $vmName }}-app-vol
+spec:
+  source:
+    blank: {}
+  storage:
+    resources:
+      requests:
+        storage: 8Gi
+status: {}
+...

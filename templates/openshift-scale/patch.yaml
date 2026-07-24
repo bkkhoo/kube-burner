@@ -1,0 +1,16 @@
+apiVersion: {{ .apiVersion }}
+kind: {{ .kind }}
+metadata:
+{{ if eq (mod .Iteration 2) 0 }}
+  annotations:
+    zz-yaml-patch: {{ .value }}-annotation
+    zz-yaml-patch-ephemeral: {{ .value }}-annotation
+  labels:
+    zz-yaml-patch: {{ .value }}-label
+    zz-yaml-patch-ephemeral: {{ .value }}-label
+{{ else }}
+  annotations:
+    zz-yaml-patch: {{ .value }}-annotation
+  labels:
+    zz-yaml-patch: {{ .value }}-label
+{{ end }}

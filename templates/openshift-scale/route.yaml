@@ -1,0 +1,10 @@
+---
+apiVersion: route.openshift.io/v1
+kind: Route
+metadata:
+  name: zz-artificial-{{ .Replica }}
+spec:
+  to:
+    kind: Service
+    name: zz-artificial-{{ .Replica }}
+...
