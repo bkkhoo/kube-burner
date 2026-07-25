@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: LimitRange
 metadata:
-  name: zz-artificial-{{ .Replica }}
+  name: zz-synthetic-{{ .Replica }}
 spec:
   limits:
     - type: Container

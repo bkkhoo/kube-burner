@@ -2,22 +2,22 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: zz-artificial-{{ .Replica }}
+  name: zz-synthetic-{{ .Replica }}
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: zz-artificial-{{ .Replica }}
+      app: zz-synthetic-{{ .Replica }}
   template:
     metadata:
       labels:
-        app: zz-artificial-{{ .Replica }}
+        app: zz-synthetic-{{ .Replica }}
     spec:
       dnsPolicy: ClusterFirst
       restartPolicy: Always
-      serviceAccountName: zz-artificial-{{ .Replica }}
+      serviceAccountName: zz-synthetic-{{ .Replica }}
       containers:
-        - name: artificial
+        - name: synthetic
           image: quay.io/prometheus/busybox:latest
           # image: docker-enterprise-prod.artifactrepository.citigroup.net/developersvcs-python-ai/redhat-python-rhel8/o3.11:3.11.5_2024121906
           imagePullPolicy: IfNotPresent
@@ -25,7 +25,7 @@ spec:
             - sleep
             - infinity
           ports:
-            - name: artificial
+            - name: synthetic
               containerPort: 8080
               protocol: TCP
           securityContext:
@@ -47,8 +47,8 @@ spec:
       volumes:
         - name: secret-volume
           secret:
-            secretName: zz-artificial-{{ .Replica }}
+            secretName: zz-synthetic-{{ .Replica }}
         - name: configmap-volume
           configMap:
-            name: zz-artificial-{{ .Replica }}
+            name: zz-synthetic-{{ .Replica }}
 ...

@@ -2,7 +2,7 @@
 apiVersion: k8s.ovn.org/v1
 kind: UserDefinedNetwork
 metadata:
-  name: zz-artificial-{{ .Replica }}
+  name: zz-synthetic-{{ .Replica }}
 spec:
   topology: Layer3
   layer3:

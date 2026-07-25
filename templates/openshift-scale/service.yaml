@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: Service
 metadata:
-  name: zz-artificial-{{ .Replica }}
+  name: zz-synthetic-{{ .Replica }}
 spec:
   type: ClusterIP
   sessionAffinity: None
@@ -12,5 +12,5 @@ spec:
       protocol: TCP
       targetPort: 8080
   selector:
-    app: zz-artificial-{{ .Replica }}
+    app: zz-synthetic-{{ .Replica }}
 ...

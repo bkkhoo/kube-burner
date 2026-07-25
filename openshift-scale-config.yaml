@@ -29,8 +29,8 @@
 global:
   clusterHealth: true
   deletionStrategy: default
-  measurements:
-    - name: podLatency
+  # measurements:
+  #   - name: podLatency
 
 metricsEndpoints:
   - indexer:
@@ -97,6 +97,8 @@ jobs:
     maxWaitTimeout: 30m
     cleanup: false               # do not clean up the resources, the config has jobs to do that
     jobPause: 1s
+    measurements:
+      - name: podLatency
     objects:
       - objectTemplate: templates/openshift-scale/pod.yaml
         replicas: 3
@@ -116,6 +118,8 @@ jobs:
     maxWaitTimeout: 30m
     cleanup: false               # do not clean up the resources, the config has jobs to do that
     jobPause: 1s
+    measurements:
+      - name: podLatency
     objects:
       - objectTemplate: templates/openshift-scale/deployment.yaml
         replicas: 5
