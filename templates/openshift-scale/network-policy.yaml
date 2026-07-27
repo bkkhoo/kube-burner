@@ -2,11 +2,11 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: zz-synthetic-{{ .Replica }}
+  name: zz-amaterasu-{{ .Replica }}
 spec:
   podSelector:
     matchLabels:
-      app: zz-synthetic-{{ .Replica }}
+      app: zz-amaterasu-{{ .Replica }}
   ingress:
     - ports:
       - protocol: TCP

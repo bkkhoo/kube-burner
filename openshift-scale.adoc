@@ -2,6 +2,8 @@
 
 The link:./openshift-scale-config.yaml[kube-burner config] performs the following:
 
+- create 500 ClusterRoles.
+- create 500 ClusterRoleBindings.
 - creates `KB_NUM_NAMESPACES` of namespaces (default 1000) each having:
   ** 10 ServiceAccounts.
   ** 10 Secrets.
@@ -9,12 +11,14 @@ The link:./openshift-scale-config.yaml[kube-burner config] performs the followin
   ** 10 Routes.
   ** 10 Roles.
   ** 10 RoleBindings.
-  ** 1 LimitRange.
   ** 1 ResourceQuota.
+  ** 1 LimitRange.
   ** 1 NetworkPolicy.
   ** 1 UserDefinedNetwork.
-  ** 3 naked Pods.
-- creates 5 deployments with 1 replica for up to 20 namespaces.
+  ** 3 Pods with 1 PersistentVolumeClaim each.
+- creates 5 deployments for up to 20 namespaces, each deployment has:
+  ** 1 replica.
+  ** 1 PersistentVolumeClaim.
 - optionally, churn resources (when environment variable `KB_BURST=true`) for `KB_CHURN_DURATION` (default 30m):
   ** creates additional `KB_NUM_NAMESPACES` of namespaces with the same number of resources per namespace.
   ** churns (delete and recreate) `KB_CHURN_PERCENT` percent (default 20) of the namespaces for `KB_CHURN_DURATION` (default 30m).

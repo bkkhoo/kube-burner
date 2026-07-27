@@ -2,29 +2,44 @@
 apiVersion: v1
 kind: Pod
 metadata:
-  name: zz-synthetic-{{ .Replica }}
+  name: zz-amaterasu-{{ .Replica }}
 spec:
   containers:
-  - command:
-    - sleep
-    - infinity
-    image: quay.io/prometheus/busybox:latest
-    imagePullPolicy: IfNotPresent
-    name: synthetic
-    ports:
-    - containerPort: 8080
-      name: synthetic
-      protocol: TCP
-    securityContext:
-      allowPrivilegeEscalation: false
-      capabilities:
-        drop:
-        - ALL
-      readOnlyRootFilesystem: true
-      runAsNonRoot: true
-      runAsUser: 1002630000
-      seccompProfile:
-        type: RuntimeDefault
+    - name: amaterasu
+      image: quay.io/prometheus/busybox:latest
+      imagePullPolicy: IfNotPresent
+      command:
+        - /bin/sh
+        - -c
+      args:
+        - |
+          handle_sigterm() {
+            exit 0
+          }
+          trap handle_sigterm SIGTERM
+          sleep infinity &
+          CHILD_PID=$!
+          wait "$CHILD_PID"
+      ports:
+        - containerPort: 8080
+          name: amaterasu
+          protocol: TCP
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop:
+            - ALL
+        readOnlyRootFilesystem: true
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      volumeMounts:
+        - mountPath: "/dummy"
+          name: dummy-pvc
   restartPolicy: Always
-  serviceAccountName: zz-synthetic-{{ .Replica }}
+  serviceAccountName: zz-amaterasu-{{ .Replica }}
+  volumes:
+    - name: dummy-pvc
+      persistentVolumeClaim:
+        claimName: zz-{{ .tag }}-{{ .Replica }}
 ...

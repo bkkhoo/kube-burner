@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: zz-synthetic-{{ .Replica }}
+  name: zz-amaterasu-{{ .Replica }}
 data:
   ca.crt: |
     -----BEGIN CERTIFICATE-----

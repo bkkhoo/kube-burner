@@ -2,30 +2,38 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: zz-synthetic-{{ .Replica }}
+  name: zz-amaterasu-{{ .Replica }}
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: zz-synthetic-{{ .Replica }}
+      app: zz-amaterasu-{{ .Replica }}
   template:
     metadata:
       labels:
-        app: zz-synthetic-{{ .Replica }}
+        app: zz-amaterasu-{{ .Replica }}
     spec:
       dnsPolicy: ClusterFirst
       restartPolicy: Always
-      serviceAccountName: zz-synthetic-{{ .Replica }}
+      serviceAccountName: zz-amaterasu-{{ .Replica }}
       containers:
-        - name: synthetic
+        - name: amaterasu
           image: quay.io/prometheus/busybox:latest
-          # image: docker-enterprise-prod.artifactrepository.citigroup.net/developersvcs-python-ai/redhat-python-rhel8/o3.11:3.11.5_2024121906
           imagePullPolicy: IfNotPresent
           command:
-            - sleep
-            - infinity
+            - /bin/sh
+            - -c
+          args:
+            - |
+              handle_sigterm() {
+                exit 0
+              }
+              trap handle_sigterm SIGTERM
+              sleep infinity &
+              CHILD_PID=$!
+              wait "$CHILD_PID"
           ports:
-            - name: synthetic
+            - name: amaterasu
               containerPort: 8080
               protocol: TCP
           securityContext:
@@ -44,11 +52,16 @@ spec:
             - name: configmap-volume
               mountPath: /opt/configmap-volume
               readOnly: true
+            - mountPath: "/dummy"
+              name: dummy-pvc
       volumes:
         - name: secret-volume
           secret:
-            secretName: zz-synthetic-{{ .Replica }}
+            secretName: zz-amaterasu-{{ .Replica }}
         - name: configmap-volume
           configMap:
-            name: zz-synthetic-{{ .Replica }}
+            name: zz-amaterasu-{{ .Replica }}
+        - name: dummy-pvc
+          persistentVolumeClaim:
+            claimName: zz-{{ .tag }}-{{ .Replica }}
 ...

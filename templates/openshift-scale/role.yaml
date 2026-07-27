@@ -2,14 +2,16 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: zz-synthetic-{{ .Replica }}
+  name: zz-amaterasu-{{ .Replica }}
 rules:
   - apiGroups:
       - ""
     resources:
       - pods
+      - deployments
       - configmaps
       - secrets
+      - services
     verbs:
       - list
       - get

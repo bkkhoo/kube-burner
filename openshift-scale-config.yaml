@@ -9,7 +9,7 @@
 {{- $promEndpoint := "<none>" }}
 {{- $promToken := "<none>" }}
 {{- $runPodNamespaces := 0 }}
-{{- $resorceCount := 10 }}
+{{- $resourceCount := 10 }}
 
 # change the defaults if environment variables exist; note the use of '=' operator which reassign value to existing variable
 {{- if index . "KB_BASE_NAMESPACE" }} {{ $baseNamespace = .KB_BASE_NAMESPACE }} {{ end }}
@@ -43,7 +43,24 @@ metricsEndpoints:
 {{ end }}
 
 jobs:
-  - name: create-resources
+  - name: create-cluster-resources
+    jobType: create
+    qps: {{ $qps }}
+    burst: {{ $burst }}
+    namespacedIterations: false
+    verifyObjects: true
+    waitWhenFinished: false      # do not wait for workload to be running/completed before moving to next iteration
+    podWait: false               # do not wait for workload to be running/completed when all iteration are completed
+    maxWaitTimeout: 30m
+    cleanup: false               # do not clean up the resources, the config has jobs to do that
+    jobPause: 1s
+    objects:
+      - objectTemplate: templates/openshift-scale/cluster-role.yaml
+        replicas: 500
+      - objectTemplate: templates/openshift-scale/cluster-role-binding.yaml
+        replicas: 500
+
+  - name: create-namespaced-resources
     jobIterations: {{ $numberOfNamespaces }}
     jobType: create
     preLoadImages: false
@@ -59,22 +76,22 @@ jobs:
     jobPause: 1s
     objects:
       - objectTemplate: templates/openshift-scale/service-account.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/secret.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/configmap.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/service.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/route.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/role.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/rolebinding.yaml
-        replicas: {{ $resorceCount }}
-      - objectTemplate: templates/openshift-scale/limit-range.yaml
-        replicas: 1
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/resource-quota.yaml
+        replicas: 1
+      - objectTemplate: templates/openshift-scale/limit-range.yaml
         replicas: 1
       - objectTemplate: templates/openshift-scale/network-policy.yaml
         replicas: 1
@@ -100,8 +117,14 @@ jobs:
     measurements:
       - name: podLatency
     objects:
+      - objectTemplate: templates/openshift-scale/pvc.yaml
+        replicas: 3
+        inputVars:
+          tag: izanagi
       - objectTemplate: templates/openshift-scale/pod.yaml
         replicas: 3
+        inputVars:
+          tag: izanagi
 
   # create deployments, but limit the number of deployments to $runPodNamespaces of namespaces
   - name: create-deployments
@@ -121,8 +144,14 @@ jobs:
     measurements:
       - name: podLatency
     objects:
+      - objectTemplate: templates/openshift-scale/pvc.yaml
+        replicas: 5
+        inputVars:
+          tag: izanami
       - objectTemplate: templates/openshift-scale/deployment.yaml
         replicas: 5
+        inputVars:
+          tag: izanami
 
   {{ if eq $churn "true" }}
   - name: churn-resources
@@ -147,19 +176,19 @@ jobs:
     jobPause: 1s
     objects:
       - objectTemplate: templates/openshift-scale/service-account.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/secret.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/configmap.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/service.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/route.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/role.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/rolebinding.yaml
-        replicas: {{ $resorceCount }}
+        replicas: {{ $resourceCount }}
       - objectTemplate: templates/openshift-scale/resource-quota.yaml
         replicas: 1
       - objectTemplate: templates/openshift-scale/limit-range.yaml
@@ -178,45 +207,45 @@ jobs:
     waitWhenFinished: true
     jobPause: 1s
     objects:
+      - apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRole
+        labelSelector: { kube-burner.io/job: create-cluster-resources }
+      - apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRoleBinding
+        labelSelector: { kube-burner.io/job: create-cluster-resources }
       - apiVersion: v1
         kind: ServiceAccount
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: v1
         kind: Secret
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: v1
         kind: ConfigMap
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: v1
         kind: Service
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: route.openshift.io/v1
         kind: Route
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: rbac.authorization.k8s.io/v1
         kind: Role
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: rbac.authorization.k8s.io/v1
         kind: RoleBinding
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: v1
         kind: ResourceQuota
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: v1
         kind: LimitRange
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: networking.k8s.io/v1
         kind: NetworkPolicy
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: k8s.ovn.org/v1
         kind: UserDefinedNetwork
-        labelSelector: { kube-burner.io/job: create-resources }
-      - apiVersion: v1
-        kind: Pod
-        labelSelector: { kube-burner.io/job: create-pods }
-      - apiVersion: apps/v1
-        kind: Deployment
-        labelSelector: { kube-burner.io/job: create-deployments }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
 
   - name: yaml-patch
     jobIterations: 2.    # should be even number; even iteration add labels/annotations, odd iteration remove
@@ -227,9 +256,27 @@ jobs:
     executionMode: sequential
     jobPause: 1s
     objects:
+      - apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRole
+        labelSelector: { kube-burner.io/job: create-cluster-resources }
+        patchType: "application/apply-patch+yaml"
+        objectTemplate: templates/openshift-scale/patch.yaml
+        inputVars:
+          apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRole
+          value: dummy-cluster-role
+      - apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRoleBinding
+        labelSelector: { kube-burner.io/job: create-cluster-resources }
+        patchType: "application/apply-patch+yaml"
+        objectTemplate: templates/openshift-scale/patch.yaml
+        inputVars:
+          apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRoleBinding
+          value: dummy-cluster-role-binding
       - apiVersion: v1
         kind: ServiceAccount
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/apply-patch+yaml"
         objectTemplate: templates/openshift-scale/patch.yaml
         inputVars:
@@ -238,7 +285,7 @@ jobs:
           value: dummy-service-account
       - apiVersion: v1
         kind: Secret
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/apply-patch+yaml"
         objectTemplate: templates/openshift-scale/patch.yaml
         inputVars:
@@ -247,7 +294,7 @@ jobs:
           value: dummy-secret
       - apiVersion: v1
         kind: ConfigMap
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/apply-patch+yaml"
         objectTemplate: templates/openshift-scale/patch.yaml
         inputVars:
@@ -256,7 +303,7 @@ jobs:
           value: dummy-configmap
       - apiVersion: v1
         kind: Service
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/apply-patch+yaml"
         objectTemplate: templates/openshift-scale/patch.yaml
         inputVars:
@@ -265,7 +312,7 @@ jobs:
           value: dummy-service
       - apiVersion: route.openshift.io/v1
         kind: Route
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/apply-patch+yaml"
         objectTemplate: templates/openshift-scale/patch.yaml
         inputVars:
@@ -274,7 +321,7 @@ jobs:
           value: dummy-route
       - apiVersion: rbac.authorization.k8s.io/v1
         kind: Role
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/apply-patch+yaml"
         objectTemplate: templates/openshift-scale/patch.yaml
         inputVars:
@@ -283,7 +330,7 @@ jobs:
           value: dummy-role
       - apiVersion: rbac.authorization.k8s.io/v1
         kind: RoleBinding
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/apply-patch+yaml"
         objectTemplate: templates/openshift-scale/patch.yaml
         inputVars:
@@ -292,7 +339,7 @@ jobs:
           value: dummy-role-binding
       - apiVersion: v1
         kind: ResourceQuota
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/apply-patch+yaml"
         objectTemplate: templates/openshift-scale/patch.yaml
         inputVars:
@@ -301,7 +348,7 @@ jobs:
           value: dummy-resource-quota
       - apiVersion: v1
         kind: LimitRange
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/apply-patch+yaml"
         objectTemplate: templates/openshift-scale/patch.yaml
         inputVars:
@@ -310,7 +357,7 @@ jobs:
           value: dummy-limit-range
       - apiVersion: networking.k8s.io/v1
         kind: NetworkPolicy
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/apply-patch+yaml"
         objectTemplate: templates/openshift-scale/patch.yaml
         inputVars:
@@ -319,31 +366,13 @@ jobs:
           value: dummy-network-policy
       - apiVersion: k8s.ovn.org/v1
         kind: UserDefinedNetwork
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/apply-patch+yaml"
         objectTemplate: templates/openshift-scale/patch.yaml
         inputVars:
           apiVersion: k8s.ovn.org/v1
           kind: UserDefinedNetwork
           value: dummy-user-defined-network
-      - apiVersion: v1
-        kind: Pod
-        labelSelector: { kube-burner.io/job: create-pods }
-        patchType: "application/apply-patch+yaml"
-        objectTemplate: templates/openshift-scale/patch.yaml
-        inputVars:
-          apiVersion: v1
-          kind: Pod
-          value: dummy-pod
-      - apiVersion: apps/v1
-        kind: Deployment
-        labelSelector: { kube-burner.io/job: create-deployments }
-        patchType: "application/apply-patch+yaml"
-        objectTemplate: templates/openshift-scale/patch.yaml
-        inputVars:
-          apiVersion: apps/v1
-          kind: Deployment
-          value: dummy-deployment
 
   - name: json-patch
     jobIterations: 1
@@ -353,69 +382,69 @@ jobs:
     waitWhenFinished: true
     jobPause: 1s
     objects:
+      - apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRole
+        labelSelector: { kube-burner.io/job: create-cluster-resources }
+        patchType: "application/json-patch+json"
+        objectTemplate: templates/openshift-scale/patch.json
+      - apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRoleBinding
+        labelSelector: { kube-burner.io/job: create-cluster-resources }
+        patchType: "application/json-patch+json"
+        objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: v1
         kind: ServiceAccount
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: v1
         kind: Secret
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: v1
         kind: ConfigMap
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: v1
         kind: Service
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: route.openshift.io/v1
         kind: Route
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: rbac.authorization.k8s.io/v1
         kind: Role
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: rbac.authorization.k8s.io/v1
         kind: RoleBinding
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: v1
         kind: ResourceQuota
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: v1
         kind: LimitRange
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: networking.k8s.io/v1
         kind: NetworkPolicy
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
       - apiVersion: k8s.ovn.org/v1
         kind: UserDefinedNetwork
-        labelSelector: { kube-burner.io/job: create-resources }
-        patchType: "application/json-patch+json"
-        objectTemplate: templates/openshift-scale/patch.json
-      - apiVersion: v1
-        kind: Pod
-        labelSelector: { kube-burner.io/job: create-pods }
-        patchType: "application/json-patch+json"
-        objectTemplate: templates/openshift-scale/patch.json
-      - apiVersion: apps/v1
-        kind: Deployment
-        labelSelector: { kube-burner.io/job: create-deployments }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
         patchType: "application/json-patch+json"
         objectTemplate: templates/openshift-scale/patch.json
 
@@ -425,48 +454,57 @@ jobs:
     jobType: delete
     qps: {{ $qps }}
     burst: {{ $burst }}
-    waitForDeletion: true
+    waitForDeletion: false
     jobPause: 1s
     objects:
+      - apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRole
+        labelSelector: { kube-burner.io/job: create-cluster-resources }
+      - apiVersion: rbac.authorization.k8s.io/v1
+        kind: ClusterRoleBinding
+        labelSelector: { kube-burner.io/job: create-cluster-resources }
       - apiVersion: apps/v1
         kind: Deployment
-        labelSelector: { kube-burner-job: create-deployments }
+        labelSelector: { kube-burner.io/job: create-deployments }
       - apiVersion: v1
         kind: Pod
         labelSelector: { kube-burner.io/job: create-pods }
       - apiVersion: v1
         kind: ServiceAccount
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: v1
         kind: Secret
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: v1
         kind: ConfigMap
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: v1
         kind: Service
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: route.openshift.io/v1
         kind: Route
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: rbac.authorization.k8s.io/v1
         kind: Role
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: rbac.authorization.k8s.io/v1
         kind: RoleBinding
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
+      - apiVersion: v1
+        kind: PersistentVolumeClaim
+        labelSelector: { kami: amaterasu }
       - apiVersion: v1
         kind: ResourceQuota
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: v1
         kind: LimitRange
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: networking.k8s.io/v1
         kind: NetworkPolicy
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: k8s.ovn.org/v1
         kind: UserDefinedNetwork
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
 
   - name: delete-namespace
     jobIterations: 1
@@ -477,7 +515,7 @@ jobs:
     objects:
       - apiVersion: v1
         kind: Namespace
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector: { kube-burner.io/job: create-namespaced-resources }
       - apiVersion: v1
         kind: Namespace
         labelSelector: { kube-burner.io/job: churn-resources }
