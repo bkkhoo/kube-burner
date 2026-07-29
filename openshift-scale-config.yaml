@@ -212,7 +212,7 @@ jobs:
         labelSelector: { kube-burner.io/job: create-resources }
 
   - name: yaml-patch
-    jobIterations: 2.    # should be even number; even iteration add labels/annotations, odd iteration remove
+    jobIterations: 2             # should be even number; even iteration add labels/annotations, odd iteration remove
     jobType: patch
     qps: {{ $qps }}
     burst: {{ $burst }}
