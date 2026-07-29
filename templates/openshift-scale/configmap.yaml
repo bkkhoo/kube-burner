@@ -2,7 +2,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: zz-amaterasu-{{ .Replica }}
+  name: zz-helios-{{ .Replica }}
 data:
   ca.crt: |
     -----BEGIN CERTIFICATE-----

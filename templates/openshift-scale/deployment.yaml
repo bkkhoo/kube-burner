@@ -2,22 +2,22 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: zz-amaterasu-{{ .Replica }}
+  name: zz-helios-{{ .Replica }}
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: zz-amaterasu-{{ .Replica }}
+      app: zz-helios-{{ .Replica }}
   template:
     metadata:
       labels:
-        app: zz-amaterasu-{{ .Replica }}
+        app: zz-helios-{{ .Replica }}
     spec:
       dnsPolicy: ClusterFirst
       restartPolicy: Always
-      serviceAccountName: zz-amaterasu-{{ .Replica }}
+      serviceAccountName: zz-helios-{{ .Replica }}
       containers:
-        - name: amaterasu
+        - name: helios
           image: quay.io/prometheus/busybox:latest
           imagePullPolicy: IfNotPresent
           command:
@@ -33,7 +33,7 @@ spec:
               CHILD_PID=$!
               wait "$CHILD_PID"
           ports:
-            - name: amaterasu
+            - name: helios
               containerPort: 8080
               protocol: TCP
           securityContext:
@@ -57,11 +57,11 @@ spec:
       volumes:
         - name: secret-volume
           secret:
-            secretName: zz-amaterasu-{{ .Replica }}
+            secretName: zz-helios-{{ .Replica }}
         - name: configmap-volume
           configMap:
-            name: zz-amaterasu-{{ .Replica }}
+            name: zz-helios-{{ .Replica }}
         - name: dummy-pvc
           persistentVolumeClaim:
-            claimName: zz-{{ .tag }}-{{ .Replica }}
+            claimName: zz-helios-{{ .Replica }}
 ...

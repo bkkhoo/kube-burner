@@ -2,23 +2,23 @@
 
 The link:./openshift-scale-config.yaml[kube-burner config] performs the following:
 
-- create 500 ClusterRoles.
-- create 500 ClusterRoleBindings.
+- create 1000:
+  ** ClusterRoles.
+  ** ClusterRoleBindings.
+  ** PersistentVolumes.
 - creates `KB_NUM_NAMESPACES` of namespaces (default 1000) each having:
-  ** 10 ServiceAccounts.
-  ** 10 Secrets.
-  ** 10 ConfigMaps.
-  ** 10 Routes.
-  ** 10 Roles.
-  ** 10 RoleBindings.
+  ** 3 ServiceAccounts.
+  ** 3 Secrets.
+  ** 3 ConfigMaps.
+  ** 3 Routes.
+  ** 3 Roles.
+  ** 3 RoleBindings.
+  ** 1 Service.
   ** 1 ResourceQuota.
   ** 1 LimitRange.
   ** 1 NetworkPolicy.
   ** 1 UserDefinedNetwork.
-  ** 3 Pods with 1 PersistentVolumeClaim each.
-- creates 5 deployments for up to 20 namespaces, each deployment has:
-  ** 1 replica.
-  ** 1 PersistentVolumeClaim.
+- creates 1 deployment (1 replica, 1 PersistentVolumeClaim) on 10% of namespaces.
 - optionally, churn resources (when environment variable `KB_BURST=true`) for `KB_CHURN_DURATION` (default 30m):
   ** creates additional `KB_NUM_NAMESPACES` of namespaces with the same number of resources per namespace.
   ** churns (delete and recreate) `KB_CHURN_PERCENT` percent (default 20) of the namespaces for `KB_CHURN_DURATION` (default 30m).
@@ -40,12 +40,12 @@ Set the following environment variables to effect how `kube-burner` deploys the 
 
 | `KB_BASE_NAMESPACE`
 | no
-| zz-test
+| zz-amaterasu
 | Create namespace(s) with this prefix
 
 | `KB_NUM_NAMESPACES`
 | no
-| 1000
+| 500
 | Number of namespaces
 
 | `KB_QPS`
@@ -90,12 +90,12 @@ Optional environment variables:
 
 [source,bash]
 ----
-export KB_BASE_NAMESPACE=zz-test
+export KB_BASE_NAMESPACE=zz-amaterasu
 export KB_NUM_NAMESPACES=100
-export KB_QPS=200
-export KB_BURST=200
+export KB_QPS=150
+export KB_BURST=150
 export KB_CHURN=false
-export KB_CHURN_PERCENT=20
+export KB_CHURN_PERCENT=30
 export KB_CHURN_DURATION=30m
 export KB_DELETE_RESOURCES=true
 export KB_PROM_ENDPOINT="https://$(oc -n openshift-monitoring get route prometheus-k8s -o jsonpath='{.spec.host}')"

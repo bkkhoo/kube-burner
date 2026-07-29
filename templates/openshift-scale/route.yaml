@@ -2,9 +2,9 @@
 apiVersion: route.openshift.io/v1
 kind: Route
 metadata:
-  name: zz-amaterasu-{{ .Replica }}
+  name: zz-helios-{{ .Replica }}
 spec:
   to:
     kind: Service
-    name: zz-amaterasu-{{ .Replica }}
+    name: zz-helios-{{ .Replica }}
 ...

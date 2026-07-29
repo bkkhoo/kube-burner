@@ -2,9 +2,7 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: zz-{{ .tag }}-{{ .Replica }}
-  labels:
-    kami: amaterasu
+  name: zz-helios-{{ .Replica }}
 spec:
   accessModes:
     - ReadWriteOnce

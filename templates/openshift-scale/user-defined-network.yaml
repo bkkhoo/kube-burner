@@ -2,7 +2,7 @@
 apiVersion: k8s.ovn.org/v1
 kind: UserDefinedNetwork
 metadata:
-  name: zz-amaterasu-{{ .Replica }}
+  name: zz-helios-{{ .Replica }}
 spec:
   topology: Layer3
   layer3:

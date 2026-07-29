@@ -2,12 +2,12 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: zz-amaterasu-{{ .Replica }}
+  name: zz-helios-{{ .Replica }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: zz-amaterasu-{{ .Replica }}
+  name: zz-helios-{{ .Replica }}
 subjects:
   - kind: ServiceAccount
-    name: zz-amaterasu-{{ .Replica }}
+    name: zz-helios-{{ .Replica }}
 ...

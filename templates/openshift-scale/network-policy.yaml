@@ -2,11 +2,11 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: zz-amaterasu-{{ .Replica }}
+  name: zz-helios-{{ .Replica }}
 spec:
   podSelector:
     matchLabels:
-      app: zz-amaterasu-{{ .Replica }}
+      app: zz-helios-{{ .Replica }}
   ingress:
     - ports:
       - protocol: TCP
