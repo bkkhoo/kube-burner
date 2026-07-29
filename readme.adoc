@@ -123,12 +123,13 @@ The http server is installed and run on all VM deployed by the link:./vm-load-co
 | link:./scripts/operate-on-vm.sh[operate-on-vm.sh]
 a| The script expects two or more parameters:
 
-** the first parameter is the operation to perform on the VMs:
-   *** `start`: start VMs
-   *** `stop`: stop VMs
-   *** `restart`: restart VMs
-   *** `migrate`: migrate VMs
-** the subsequent parameters are space delimited list of VMs to operate upon: `<namespace>/<vm-name> <namespace>/<vm-name> <namespace>/<vm-name> ...`
+* the first parameter is the operation to perform on the VMs:
+  ** `start`: start VMs
+  ** `stop`: stop VMs
+  ** `restart`: restart VMs
+  ** `migrate`: migrate VMs
+* the subsequent parameters are space delimited list of VMs to operate upon:
+  ** `<namespace>/<vm-name> <namespace>/<vm-name> <namespace>/<vm-name> ...`
 
 | link:./scripts/fix-bad-vm.sh[fix-bad-vm.sh]
 a| The script retrieves the lits of VMs, with names matching an user defined prefix (default to `vm-test`, customize with `VM_PREFIX` environment variable); for VMs in bad" state, the script attempts to:
