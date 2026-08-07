@@ -16,6 +16,6 @@ spec:
     required:
       nodeSelectorTerms:
         - matchExpressions:
-          - key: node-role.kubernetes.io/worke
+          - key: node-role.kubernetes.io/worker
             operator: Exists
 ...

@@ -143,4 +143,5 @@ a| The script retrieves the lits of VMs, with names matching an user defined pre
 
 - https://www.redhat.com/en/blog/introducing-kube-burner-a-tool-to-burn-down-kubernetes-and-openshift
 - https://kube-burner.github.io/kube-burner/latest/
-- https://github.io/kube-burner/kube-burner/
+- https://github.com/kube-burner/kube-burner
+- https://masterminds.github.io/sprig/
