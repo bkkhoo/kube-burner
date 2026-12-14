@@ -1,10 +1,10 @@
 = Overview
 
-The link:./vm-load-config.yaml[kube-burner config] deploys Virtual Machines to target cluster.
+The link:./vm-load-config.yaml[kube-burner configuration] deploys Virtual Machines to target cluster.
 
 == Usage
 
-Set the following environment variables to effect how `kube-burner` deploys the VMs.
+Set the following environment variables to affect how `kube-burner` deploys the VMs.
 
 [cols="2,1,1,4",options="header"]
 |===
@@ -81,17 +81,17 @@ Set the following environment variables to effect how `kube-burner` deploys the 
 | `KB_PROM_ENDPOINT` `KB_PROM_TOKEN`
 | no
 | <none>
-| prometheus endpoint and bearer token for metrics scrapping; both environment variables must be set to enable metrics scrapping
+| Prometheus endpoint and bearer token for metrics scraping; both environment variables must be set to enable metrics scraping.
 |===
 
-=== Setup environment variables
+=== Setup Environment Variables
 
 [source,bash]
 ----
 export KB_BASE_NAMESPACE=vm-test
 ----
 
-=== optional environment variables
+=== Optional Environment Variables
 
 [source,bash]
 ----
@@ -119,7 +119,7 @@ export KB_PROM_TOKEN=$(oc whoami --show-token)
 time ~/kube-burner init --skip-log-file --config vm-load-config.yaml
 ----
 
-=== Optionally Remove Resources Created by Test
+=== Optionally, Remove Resources Created by Test
 
 [source,bash]
 ----

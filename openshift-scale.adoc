@@ -1,6 +1,6 @@
 = Overview
 
-The link:./openshift-scale-config.yaml[kube-burner config] performs the following:
+The link:./openshift-scale-config.yaml[kube-burner configuration] performs the following:
 
 - create 1000:
   ** ClusterRoles.
@@ -29,7 +29,7 @@ The link:./openshift-scale-config.yaml[kube-burner config] performs the followin
 
 == Usage
 
-Set the following environment variables to effect how `kube-burner` deploys the resources.
+Set the following environment variables to affect how `kube-burner` deploys the resources.
 
 [cols="2,1,1,4",options="header"]
 |===
@@ -61,7 +61,7 @@ Set the following environment variables to effect how `kube-burner` deploys the 
 | `KB_CHURN`
 | no
 | false
-| Churn (delete and recreate) a percentage the resources
+| Churn (delete and recreate) a percentage of the resources
 
 | `KB_CHURN_PERCENT`
 | no
@@ -81,10 +81,10 @@ Set the following environment variables to effect how `kube-burner` deploys the 
 | `KB_PROM_ENDPOINT` `KB_PROM_TOKEN`
 | no
 | <none>
-| Prometheus endpoint and bearer token for metrics scrapping; both environment variables must be set to enable metrics scrapping
+| Prometheus endpoint and bearer token for metrics scraping; both environment variables must be set to enable metrics scraping.
 |===
 
-=== Optionally Setup Environment Variables
+=== Optionally, Set Environment Variables
 
 Optional environment variables:
 
@@ -109,7 +109,7 @@ export KB_PROM_TOKEN=$(oc whoami --show-token)
 time kube-burner init --skip-log-file --config openshift-scale-config.yaml
 ----
 
-=== Optionally Remove Resources Created by Test
+=== Optionally ,Remove Resources Created by Test
 
 [source,bash]
 ----

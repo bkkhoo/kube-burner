@@ -1,6 +1,6 @@
 = Overview
 
-The link:./churn-dv-config.yaml[kube-burner config] churns (delete and recreate) 30% of the DataVolumes.
+The link:./churn-dv-config.yaml[kube-burner configuration] churns (delete and recreate) 30% of the DataVolumes.
 
 == Usage
 
@@ -31,7 +31,7 @@ Set the following environment variables to effect how `k`ube-burner` deploys the
 | `KB_PROM_ENDPOINT` `KB_PROM_TOKEN`
 | no
 | <none>
-| prometheus endpoint and bearer token for metrics scrapping; both environment variables must be set to enable metrics scrapping
+| Prometheus endpoint and bearer token for metrics scraping; both environment variables must be set to enable metrics scraping.
 |===
 
 ===  Setup environment variables

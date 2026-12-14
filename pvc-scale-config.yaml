@@ -1,0 +1,180 @@
+# declare defaults; use ':=' operator to declare and initialize the variable
+{{- $baseNamespace := "pvc-scale" }}
+{{- $numberOfNamespaces := 50 }}
+{{- $qps := 200 }}
+{{- $burst := 200 }}
+{{- $maxWaitTimeout := "60m" }}
+{{- $podWait := "true" }}
+{{- $deleteResources := "true" }}
+{{- $useStatefulSet := "true" }}
+{{- $containerImage := "registry.redhat.io/ubi10/ubi-micro:10.3" }}
+{{- $deploymentPerNamespace := 5 }}
+{{- $pvcPerDeployment := 5 }}
+{{- $storageClass := "<none>" }}
+{{- $pvcSize := "10Mi" }}
+{{- $writePVC := "false" }}
+{{- $ioSizeBytes := 1048576 }}
+{{- $ioSleepMin := 80 }}
+{{- $ioSleepMax := 120 }}
+{{- $churn := "false" }}
+{{- $churnPercent := 50 }}
+{{- $churnDuration := "60m" }}
+{{- $promEndpoint := "<none>" }}
+{{- $promToken := "<none>" }}
+
+# change the defaults if environment variables exist; use '=' operator to reassign value of existing variable
+{{- if index . "KB_BASE_NAMESPACE" }}{{ $baseNamespace = .KB_BASE_NAMESPACE }}{{ end }}
+{{- if index . "KB_NUM_NAMESPACES" }}{{ $numberOfNamespaces = (.KB_NUM_NAMESPACES | atoi) }}{{ end }}
+{{- if index . "KB_QPS" }}{{ $qps = (.KB_QPS | atoi) }}{{ end }}
+{{- if index . "KB_BURST" }}{{ $burst = (.KB_BURST | atoi) }}{{ end }}
+{{- if index . "KB_MAX_WAIT_TIMEOUT" }}{{ $maxWaitTimeout = .KB_MAX_WAIT_TIMEOUT }}{{ end }}
+{{- if index . "KB_POD_WAIT" }}{{ $podWait = .KB_POD_WAIT }}{{ end }}
+{{- if index . "KB_DELETE_RESOURCES" }}{{ $deleteResources = .KB_DELETE_RESOURCES }}{{ end }}
+{{- if index . "KB_USE_STATEFUL_SET" }}{{ $useStatefulSet = .KB_USE_STATEFUL_SET }}{{ end }}
+{{- if index . "KB_CONTAINER_IMAGE" }}{{ $containerImage = .KB_CONTAINER_IMAGE }}{{ end }}
+{{- if index . "KB_DEPLOYMENT_PER_NS" }}{{ $deploymentPerNamespace = (.KB_DEPLOYMENT_PER_NS | atoi) }}{{ end }}
+{{- if index . "KB_PVC_PER_DEPLOYMENT" }}{{ $pvcPerDeployment = (.KB_PVC_PER_DEPLOYMENT | atoi) }}{{ end }}
+{{- if index . "KB_STORAGE_CLASS" }}{{ $storageClass = .KB_STORAGE_CLASS }}{{ end }}
+{{- if index . "KB_PVC_SIZE" }}{{ $pvcSize = .KB_PVC_SIZE }}{{ end }}
+{{- if index . "KB_WRITE_PVC" }}{{ $writePVC = .KB_WRITE_PVC }}{{ end }}
+{{- if index . "KB_IO_SIZE_BYTES" }}{{ $ioSizeBytes = (.KB_IO_SIZE_BYTES | atoi) }}{{ end }}
+{{- if index . "KB_IO_SLEEP_MIN" }}{{ $ioSleepMin = (.KB_IO_SLEEP_MIN | atoi) }}{{ end }}
+{{- if index . "KB_IO_SLEEP_MAX" }}{{ $ioSleepMax = (.KB_IO_SLEEP_MAX | atoi) }}{{ end }}
+{{- if index . "KB_CHURN" }}{{ $churn = .KB_CHURN }}{{ end }}
+{{- if index . "KB_CHURN_PERCENT" }}{{ $churnPercent = (.KB_CHURN_PERCENT | atoi) }}{{ end }}
+{{- if index . "KB_CHURN_DURATION" }}{{ $churnDuration = .KB_CHURN_DURATION }}{{ end }}
+{{- if index . "KB_PROM_ENDPOINT" }}{{ $promEndpoint = .KB_PROM_ENDPOINT }}{{ end }}
+{{- if index . "KB_PROM_TOKEN" }}{{ $promToken = .KB_PROM_TOKEN }}{{ end }}
+
+{{- $resourceKind := ternary "StatefulSet" "Deployment" (eq $useStatefulSet "true") }}
+---
+global:
+  gc: false
+  deletionStrategy: {{ if eq $podWait "true" }}gvr{{ else }}default{{ end }}
+  functionTemplates:
+    - templates/pvc-scale/helpers.tpl
+
+metricsEndpoints:
+  - indexer:
+      type: local
+{{- if and (not (eq $promEndpoint "<none>")) (not (eq $promToken "<none>")) }}
+    endpoint: {{ $promEndpoint }}
+    token: {{ $promToken }}
+    metrics:
+      - pvc-scale-metrics.yaml
+{{- end }}
+
+jobs:
+  - name: dump-config
+    jobIterations: 1
+    jobType: create
+    qps: {{ $qps }}
+    burst: {{ $burst }}
+    namespacedIterations: false
+    namespace: kube-burner-config
+    verifyObjects: true
+    objects:
+      - objectTemplate: templates/pvc-scale/configmap.yaml
+        runOnce: true
+        inputVars:
+          baseNamespace: {{ $baseNamespace }}
+          numberOfNamespaces: {{ $numberOfNamespaces }}
+          qps: {{ $qps }}
+          burst: {{ $burst }}
+          maxWaitTimeout: {{ $maxWaitTimeout }}
+          podWait: {{ $podWait }}
+          deleteResources: {{ $deleteResources }}
+          useStatefulSet: {{ $useStatefulSet }}
+          containerImage: {{ $containerImage }}
+          deploymentPerNamespace: {{ $deploymentPerNamespace }}
+          pvcPerDeployment: {{ $pvcPerDeployment }}
+          storageClass: {{ $storageClass }}
+          pvcSize: {{ $pvcSize }}
+          writePVC: {{ $writePVC }}
+          ioSizeBytes: {{ $ioSizeBytes }}
+          ioSleepMin: {{ $ioSleepMin }}
+          ioSleepMax: {{ $ioSleepMax }}
+          churn: {{ $churn }}
+          churnPercent: {{ $churnPercent }}
+          churnDuration: {{ $churnDuration }}
+          promEndpoint: {{ $promEndpoint }}
+          promToken: {{ $promToken }}
+
+  - name: create-resources
+    measurements:
+      - name: podLatency
+      - name: pvcLatency
+    jobIterations: {{ $numberOfNamespaces }}
+    jobType: create
+    preLoadImages: true
+    qps: {{ $qps }}
+    burst: {{ $burst }}
+    namespacedIterations: true
+    namespace: {{ $baseNamespace }}
+    verifyObjects: true
+    waitWhenFinished: true              # wait for workload to be running/completed before moving to next job
+    podWait: {{ $podWait }}
+    maxWaitTimeout: {{ $maxWaitTimeout }}
+{{ if eq $churn "true" }}
+    churnConfig:
+      mode: namespaces
+      percent: {{ $churnPercent }}
+      duration: {{ $churnDuration }}
+      delay: 1s
+      cycles: 99999999
+{{- end }}
+    cleanup: false                      # do not clean up the resources, the config has jobs to do that
+    jobPause: 1s
+    objects:
+{{- if eq $resourceKind "StatefulSet" }}
+      - objectTemplate: templates/pvc-scale/service.yaml
+        replicas: {{ $deploymentPerNamespace }}
+      - objectTemplate: templates/pvc-scale/stateful-set.yaml
+        replicas: {{ $deploymentPerNamespace }}
+        inputVars:
+          containerImage: {{ $containerImage }}
+          isStatefulSet: true
+          pvcPerDeployment: {{ $pvcPerDeployment }}
+          storageClass: {{ $storageClass }}
+          pvcSize: {{ $pvcSize }}
+          writePVC: "{{ $writePVC }}"
+          ioSizeBytes: {{ $ioSizeBytes }}
+          ioSleepMin: {{ $ioSleepMin }}
+          ioSleepMax: {{ $ioSleepMax }}
+{{- else }}
+      - objectTemplate: templates/pvc-scale/deployment.yaml
+        replicas: {{ $deploymentPerNamespace }}
+        inputVars:
+          containerImage: {{ $containerImage }}
+          isStatefulSet: false
+          pvcPerDeployment: {{ $pvcPerDeployment }}
+          writePVC: "{{ $writePVC }}"
+          ioSizeBytes: {{ $ioSizeBytes }}
+          ioSleepMin: {{ $ioSleepMin }}
+          ioSleepMax: {{ $ioSleepMax }}
+{{- range $i, $val := until $pvcPerDeployment }}
+      - objectTemplate: templates/pvc-scale/persistent-volume-claim.yaml
+        replicas: {{ $deploymentPerNamespace }}
+        inputVars:
+          storageClass: {{ $storageClass }}
+          pvcSize: {{ $pvcSize }}
+          index: {{ $val }}
+{{- end }}
+{{- end }}
+
+{{- if eq $deleteResources "true" }}
+  - name: delete-namespace
+    measurements:
+      - name: podLatency
+      - name: pvcLatency
+    jobIterations: 1
+    jobType: delete
+    qps: {{ $qps }}
+    burst: {{ $burst }}
+    waitForDeletion: true
+    objects:
+      - apiVersion: v1
+        kind: Namespace
+        labelSelector: { kube-burner.io/job: create-resources }
+{{- end }}
+...

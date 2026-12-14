@@ -1,2 +1,3 @@
 kube-burner-*.log
 collected-metrics*
+.tmp.drive*

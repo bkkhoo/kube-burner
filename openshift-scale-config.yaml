@@ -1,3 +1,4 @@
+# declare defaults; note the use of ':=' operator to declare and initialize the variable
 {{- $baseNamespace := "zz-amaterasu" }}
 {{- $numberOfNamespaces := 500 }}
 {{- $qps := 50 }}
@@ -34,7 +35,7 @@ global:
 metricsEndpoints:
   - indexer:
       type: local
-{{ if not (or (eq $promEndpoint "<none>") (eq $promToken "<none>")) }}
+{{- if and (not (eq $promEndpoint "<none>")) (not (eq $promToken "<none>")) }}
     endpoint: {{ $promEndpoint }}
     token: {{ $promToken }}
     metrics:
@@ -51,7 +52,7 @@ jobs:
     namespacedIterations: true
     namespace: {{ $baseNamespace }}
     verifyObjects: true
-    waitWhenFinished: false      # do not wait for workload to be running/completed before moving to next iteration
+    waitWhenFinished: false      # do not wait for workload to be running/completed before moving to next job
     podWait: false               # do not wait for workload to be running/completed when all iteration are completed
     maxWaitTimeout: 30m
     cleanup: false               # do not clean up the resources, the config has jobs to do that
@@ -124,8 +125,8 @@ jobs:
     namespacedIterations: true
     namespace: "{{ $baseNamespace }}-churn"
     verifyObjects: true
-    waitWhenFinished: false      # do not wait for workload to be running/completed before moving to next iteration
-    podWait: false               # do not wait for workload to be running/completed when all iteration are completed
+    waitWhenFinished: false      # do not wait for workload to be running/completed before moving to next job
+    podWait: false               # do not wait for workload to be running/completed before moving forward to the next job iteration
     maxWaitTimeout: 30m
     churnConfig:
       mode: namespaces
@@ -432,7 +433,7 @@ jobs:
     jobType: delete
     qps: {{ $qps }}
     burst: {{ $burst }}
-    waitForDeletion: false
+    waitForDeletion: true
     jobPause: 1s
     objects:
       - apiVersion: rbac.authorization.k8s.io/v1

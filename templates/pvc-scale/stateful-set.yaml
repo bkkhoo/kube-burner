@@ -1,0 +1,27 @@
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: zz-helios-{{ .Replica }}
+  labels:
+    test: kube-burner
+spec:
+  serviceName: zz-helios-{{ .Replica }}
+  replicas: 1
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: Delete
+    whenScaled: Delete
+  selector:
+    matchLabels:
+      app: zz-helios-{{ .Replica }}
+  template:
+    metadata:
+      labels:
+        app: zz-helios-{{ .Replica }}
+    spec:
+{{ template "podSpec" (dict "containerImage" .containerImage "isStatefulSet" .isStatefulSet "replica" .Replica "pvcPerDeployment" .pvcPerDeployment "writePVC" .writePVC "ioSizeBytes" .ioSizeBytes "ioSleepMin" .ioSleepMin "ioSleepMax" .ioSleepMax "indent" 6) }}
+{{- if gt .pvcPerDeployment 0 }}
+  volumeClaimTemplates:
+{{ template "volumeClaimTemplates" (dict "count" .pvcPerDeployment "storageClass" .storageClass "pvcSize" .pvcSize "indent" 4) }}
+{{- end }}
+...

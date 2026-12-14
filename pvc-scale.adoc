@@ -1,0 +1,184 @@
+:icons: font
+ifdef::env-github[]
+:tip-caption: :bulb:
+:note-caption: :information_source:
+:important-caption: :heavy_exclamation_mark:
+:caution-caption: :fire:
+:warning-caption: :warning:
+endif::[]
+= Overview
+
+The link:./pvc-scale-config.yaml[kube-burner configuration] benchmarks and stress-tests OpenShift storage backends by provisioning, mounting, writing to, and deleting PersistentVolumeClaims (PVCs) and workloads at scale.
+
+The test executes up to three sequential jobs controlled via `KB_*` environment variables:
+
+* Records the active test parameters (namespace count, QPS, PVC size, I/O settings, churn configuration, etc.) into a `kube-burner-config` ConfigMap in the `kube-burner-config` namespace.
+* Deploys either StatefulSets (with `volumeClaimTemplates` and headless Services) or Deployments paired with standalone PVCs.
+** Optionally (`KB_WRITE_PVC=true`), each workload writes a dummy file of a specified byte size at random intervals to each PVC.
+** Optionally (`KB_CHURN=true`), continuously deletes and recreates a percentage of namespaces (`KB_CHURN_PERCENT`) over a set duration (`KB_CHURN_DURATION`) to test storage lifecycle stability.
+* Optionally (`KB_DELETE_RESOURCES=true`), deletes all workload namespaces created and waits for full resource cleanup.
+
+*Metrics & Observability:*
+
+* Tracks `podLatency` and `pvcLatency` to measure pod startup and PVC binding times.
+* When `KB_PROM_ENDPOINT` and `KB_PROM_TOKEN` are provided, scrapes cluster storage metrics defined in link:./pvc-scale-metrics.yaml[pvc-scale-metrics.yaml].
+
+*Load Calculation:*
+
+* Total Workloads = `KB_NUM_NAMESPACES` x `KB_DEPLOYMENT_PER_NS`
+* Total PVCs = `KB_NUM_NAMESPACES` x `KB_DEPLOYMENT_PER_NS` x `KB_PVC_PER_DEPLOYMENT`
+
+== Usage
+
+Set the following environment variables to affect how `kube-burner` deploys the workloads and PVCs.
+
+[cols="2,1,1,4",options="header"]
+|===
+| Environment Variable
+| Required
+| Default
+| Description
+
+| `KB_BASE_NAMESPACE`
+| no
+| pvc-scale
+| Create namespace(s) with this prefix.
+
+| `KB_NUM_NAMESPACES`
+| no
+| 50
+| Number of namespaces.
+
+| `KB_QPS`
+| no
+| 200
+| Limit object creation queries per second.
+
+| `KB_BURST`
+| no
+| 200
+| Maximum burst for throttle.
+
+| `KB_MAX_WAIT_TIMEOUT`
+| no
+| 60m
+| Workload and PVC deployment wait time (h, m, s).
+
+| `KB_POD_WAIT`
+| no
+| true
+a|
+* true — Blocks each namespace iteration until all workloads and PVCs are `Ready` before proceeding.
+* false — Creates all resources at the configured QPS/burst, then waits for PVCs and workloads to become `Bound`/`Ready`.
+
+| `KB_DELETE_RESOURCES`
+| no
+| true
+| Control whether to delete the resources created.
+
+| `KB_USE_STATEFUL_SET`
+| no
+| true
+a|
+* true - deploy StatefulSet.
+* false - deploy Deployment.
+
+| `KB_CONTAINER_IMAGE`
+| no
+| registry.redhat.io/ubi10/ubi-micro:10.3
+| Container image for the StatefulSet or Deployment.
+
+| `KB_DEPLOYMENT_PER_NS`
+| no
+| 5
+| Number of StatefulSets or Deployments per namespace.
+
+| `KB_PVC_PER_DEPLOYMENT`
+| no
+| 5
+| Number of PVCs to attach to each StatefulSet or Deployment.
+
+| `KB_STORAGE_CLASS`
+| no
+| <none>
+| PVCs use their specified StorageClass, else the cluster default.
+
+| `KB_PVC_SIZE`
+| no
+| 10Mi
+| Size of each PVC. Make sure `KB_PVC_SIZE` is greater than `KB_IO_SIZE_BYTES`.
+
+| `KB_WRITE_PVC`
+| no
+| false
+| Enable or disable writing to PVC volumes for storage stress testing.
+
+| `KB_IO_SIZE_BYTES`
+| no
+| 1048576
+| Size in bytes written to each PVC volumes when `KB_WRITE_PVC=true`. `KB_IO_SIZE_BYTES` must be smaller than `KB_PVC_SIZE`.
+
+| `KB_IO_SLEEP_MIN` `KB_IO_SLEEP_MAX`
+| no
+| 80, 120
+| When `KB_WRITE_PVC=true`, the pod writes files of `KB_IO_SIZE_BYTES` every `KB_IO_SLEEP_MIN`-`KB_IO_SLEEP_MAX` seconds.
+
+| `KB_CHURN`
+| no
+| false
+| Churn (delete and recreate) a percentage of the resources.
+
+| `KB_CHURN_PERCENT`
+| no
+| 50
+| Percentage of namespaces to churn.
+
+| `KB_CHURN_DURATION`
+| no
+| 60m
+| Duration to churn (delete and recreate) the resources.
+
+| `KB_PROM_ENDPOINT` `KB_PROM_TOKEN`
+| no
+| <none>
+| Prometheus endpoint and bearer token for metrics scraping; both environment variables must be set to enable metrics scraping.
+|===
+
+[IMPORTANT]
+====
+* `KB_POD_WAIT=true`: Serialized/trickle stress. Effectively throttles the benchmark to the speed of a single namespace's PVC provisioning time, ignoring the QPS setting.
+
+* `KB_POD_WAIT=false`: High concurrency/burst stress. Tests how the API server, scheduler, CSI provisioner, and node attachers handle simultaneous load.
+====
+
+=== Optionally, Set Environment Variables
+
+[source,bash]
+----
+# small scale smoke test
+export KB_QPS=100
+export KB_BURST=100
+export KB_BASE_NAMESPACE=pvc-scale
+export KB_DELETE_RESOURCES=false
+export KB_NUM_NAMESPACES=1
+export KB_DEPLOYMENT_PER_NS=1
+export KB_PVC_PER_DEPLOYMENT=2
+export KB_WRITE_PVC=true
+
+# export KB_PROM_ENDPOINT="https://$(oc -n openshift-monitoring get route prometheus-k8s -o jsonpath='{.spec.host}')"
+# export KB_PROM_TOKEN=$(oc whoami --show-token)
+----
+
+=== Launch Scale Test
+
+[source,bash]
+----
+time kube-burner init --skip-log-file --config pvc-scale-config.yaml
+----
+
+=== Optionally, Remove Resources Created by Test
+
+[source,bash]
+----
+time kube-burner destroy --skip-log-file --config pvc-scale-config.yaml
+----

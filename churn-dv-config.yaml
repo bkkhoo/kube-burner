@@ -26,7 +26,7 @@ global:
 metricsEndpoints:
   - indexer:
       type: local
-{{ if not (or (eq $promEndpoint "<none>") (eq $promToken "<none>")) }}
+{{- if and (not (eq $promEndpoint "<none>")) (not (eq $promToken "<none>")) }}
     endpoint: {{ $promEndpoint }}
     token: {{ $promToken }}
     metrics:

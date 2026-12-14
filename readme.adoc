@@ -7,15 +7,18 @@ This repository contains link:https://github.com/kube-burner/kube-burner/tree/ma
 | Config | Description
 | link:./vm-load-config.adoc[Virtual machines load]
 a|
-create virtual machines to fill up a cluster; the number of virtual machines deployable per cluster depends on factors such as CPU, memory, disk space, and overcommit rato.
+Create virtual machines to fill up a cluster; the number of virtual machines deployable per cluster depends on factors such as CPU, memory, disk space, and overcommit rato.
 
 | link:./churn-dv.adoc[Churn DataVolumes]
 a|
-create DataVolumes across multiple namespaces, then churn 30% of the dataVolumes (delete and recreate).
+Create DataVolumes across multiple namespaces, then churn 30% of the dataVolumes (delete and recreate).
 
 | link:./openshift-scale.adoc[Synthetic load]
 a|
-create synthetic load (secrets, configMaps, services, serviceAccounts, roles, roleBindings, zero replica deployment, and virtual machines in Halted state) on the cluster, to stress the api server and kubelets.
+Create synthetic load (secrets, configMaps, services, serviceAccounts, roles, roleBindings, zero replica deployment, and virtual machines in Halted state) on the cluster, to stress the api server and kubelets.
+
+| The link:./pvc-scale-config.yaml[PVC Scale]
+| Deploys StatefulSets or Deployments with PVCs to the target cluster to stress the storage backend.
 |===
 
 == Issues

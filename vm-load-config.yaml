@@ -51,15 +51,15 @@ global:
 metricsEndpoints:
   - indexer:
       type: local
-{{ if not (or (eq $promEndpoint "<none>") (eq $promToken "<none>")) }}
+{{- if and (not (eq $promEndpoint "<none>")) (not (eq $promToken "<none>")) }}
     endpoint: {{ $promEndpoint }}
     token: {{ $promToken }}
     metrics:
       - metrics.yaml
-{{ end }}
+{{- end }}
 
 jobs:
-  {{ if eq $preprovDv "true" }}
+  {{- if eq $preprovDv "true" }}
   - name: {{ printf "%s-%s" $baseNamespace "create-data-volumes" }}
     jobIterations: {{ $numberOfNamespaces }}
     jobType: create
@@ -69,7 +69,7 @@ jobs:
     namespacedIterations: true           # create namespace per iteration
     namespace: {{ $baseNamespace }}      # base namespace name; all namespaces created will have this prefix
     verifyObjects: true                  # veviry object count after running each job
-    waitWhenFinished: true               # wait for all vmi to be in ready state
+    waitWhenFinished: true               # wait for all vmi to be in ready state before moving to next job
     podWait: false                       # does not need to wait for pod be running, since we wait for vmi to be running
     maxWaitTimeout: 20h                  # max wait timeout per namespace
     cleanup: true                        # clean up previous execution
@@ -87,7 +87,7 @@ jobs:
           bootSource: {{ $bootSource }}
           bootSourceNamespace: {{ $bootSourceNamespace }}
           ownerSoeId: {{ $ownerSoeId }}
-      {{ if eq $appDisk "true" }}
+    {{- if eq $appDisk "true" }}
       - objectTemplate: templates/vm-load/data-volume-app.yaml
         replicas: {{ $vmPerNamespace }}
         waitOptions:
@@ -98,8 +98,8 @@ jobs:
         inputVars:
           namePrefix: {{ $baseNamespace }}
           ownerSoeId: {{ $ownerSoeId }}
-      {{ end }}
-  {{ end }}
+    {{- end }}
+  {{- end }}
   - name: {{ printf "%s-%s" $baseNamespace "create-virtual-machines" }}
     jobIterations: {{ $numberOfNamespaces }}
     jobType: create
