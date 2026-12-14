@@ -17,8 +17,8 @@ Create DataVolumes across multiple namespaces, then churn 30% of the dataVolumes
 a|
 Create synthetic load (secrets, configMaps, services, serviceAccounts, roles, roleBindings, zero replica deployment, and virtual machines in Halted state) on the cluster, to stress the api server and kubelets.
 
-| The link:./pvc-scale-config.yaml[PVC Scale]
-| Deploys StatefulSets or Deployments with PVCs to the target cluster to stress the storage backend.
+| link:./pvc-scale.adoc[PVC Scale]
+| Deploys StatefulSets or Deployments with PVCs to stress the storage backend.
 |===
 
 == Issues
