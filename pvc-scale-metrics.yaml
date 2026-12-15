@@ -1,3 +1,4 @@
+---
 - query: sum(kube_persistentvolumeclaim_info) by (storageclass)
   metricName: pvcCountByStorageClass
 
@@ -7,20 +8,12 @@
 - query: sum(kube_persistentvolume_status_phase) by (phase)
   metricName: pvStatusPhaseCount
 
-# deprecated
-# - query: histogram_quantile(0.99, sum(rate(scheduler_volume_scheduling_duration_seconds_bucket{}[2m])) by (le))
-#   metricName: schedulerVolumeSchedulingP99Seconds
-
-# no data point with this query; aplha metric; operation_type create, update, sync only
+# no data point with this query; aplha metric; operation_type create, update, sync only; wip for now
 # - query: histogram_quantile(0.99, sum(rate(kubelet_pod_worker_duration_seconds_bucket{operation_type=~".*(volume|mount|attach|unmount|detach).*"}[2m])) by (operation_type, le))
 #   metricName: kubeletVolumeOpP99Seconds
 
 - query: histogram_quantile(0.99, sum(rate(storage_operation_duration_seconds_bucket{}[2m])) by (operation_name, volume_plugin, le))
   metricName: storageOperationP99Seconds
-
-# deprecated
-# - query: sum(rate(storage_operation_errors_total{}[2m])) by (operation_name, volume_plugin)
-#   metricName: storageOperationErrorRate
 
 - query: sum(rate(storage_operation_duration_seconds_count{status!="success"}[5m])) by (instance, operation_name, volume_plugin)
   metricName: storageOperationErrorRate
@@ -36,3 +29,7 @@
 
 - query: sum(rate(node_disk_read_bytes_total{}[2m])) by (instance)
   metricName: nodeDiskReadBytesPerSec
+
+- query: sum(volume_manager_total_volumes) by (plugin_name)
+  metricName: volumeTypes
+...

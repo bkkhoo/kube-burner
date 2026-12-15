@@ -6,13 +6,14 @@
 {{- $maxWaitTimeout := "60m" }}
 {{- $podWait := "true" }}
 {{- $deleteResources := "true" }}
-{{- $useStatefulSet := "true" }}
-{{- $containerImage := "registry.redhat.io/ubi10/ubi-micro:10.3" }}
+{{- $workloadType := "StatefulSet" }}
+{{- $containerImage := "registry.redhat.io/ubi10/ubi-minimal:10.3" }}
+{{- $preLoadImages := true }}
 {{- $deploymentPerNamespace := 5 }}
 {{- $pvcPerDeployment := 5 }}
 {{- $storageClass := "<none>" }}
 {{- $pvcSize := "10Mi" }}
-{{- $writePVC := "false" }}
+{{- $ioWritePVC := "false" }}
 {{- $ioSizeBytes := 1048576 }}
 {{- $ioSleepMin := 80 }}
 {{- $ioSleepMax := 120 }}
@@ -30,13 +31,17 @@
 {{- if index . "KB_MAX_WAIT_TIMEOUT" }}{{ $maxWaitTimeout = .KB_MAX_WAIT_TIMEOUT }}{{ end }}
 {{- if index . "KB_POD_WAIT" }}{{ $podWait = .KB_POD_WAIT }}{{ end }}
 {{- if index . "KB_DELETE_RESOURCES" }}{{ $deleteResources = .KB_DELETE_RESOURCES }}{{ end }}
-{{- if index . "KB_USE_STATEFUL_SET" }}{{ $useStatefulSet = .KB_USE_STATEFUL_SET }}{{ end }}
+{{- if index . "KB_PRE_LOAD_IMAGES" }}{{ $preLoadImages = conv.ToBool .KB_PRE_LOAD_IMAGES }}{{ end }}
+{{- if index . "KB_WORKLOAD_TYPE" }}
+  {{- $v := .KB_WORKLOAD_TYPE }}
+  {{- if and (ne $v "") (or (eq $v "StatefulSet") (eq $v "Deployment") (eq $v "Pod")) }}{{ $workloadType = $v }}{{ end }}
+{{- end }}
 {{- if index . "KB_CONTAINER_IMAGE" }}{{ $containerImage = .KB_CONTAINER_IMAGE }}{{ end }}
 {{- if index . "KB_DEPLOYMENT_PER_NS" }}{{ $deploymentPerNamespace = (.KB_DEPLOYMENT_PER_NS | atoi) }}{{ end }}
 {{- if index . "KB_PVC_PER_DEPLOYMENT" }}{{ $pvcPerDeployment = (.KB_PVC_PER_DEPLOYMENT | atoi) }}{{ end }}
 {{- if index . "KB_STORAGE_CLASS" }}{{ $storageClass = .KB_STORAGE_CLASS }}{{ end }}
 {{- if index . "KB_PVC_SIZE" }}{{ $pvcSize = .KB_PVC_SIZE }}{{ end }}
-{{- if index . "KB_WRITE_PVC" }}{{ $writePVC = .KB_WRITE_PVC }}{{ end }}
+{{- if index . "KB_IO_WRITE_PVC" }}{{ $ioWritePVC = .KB_IO_WRITE_PVC }}{{ end }}
 {{- if index . "KB_IO_SIZE_BYTES" }}{{ $ioSizeBytes = (.KB_IO_SIZE_BYTES | atoi) }}{{ end }}
 {{- if index . "KB_IO_SLEEP_MIN" }}{{ $ioSleepMin = (.KB_IO_SLEEP_MIN | atoi) }}{{ end }}
 {{- if index . "KB_IO_SLEEP_MAX" }}{{ $ioSleepMax = (.KB_IO_SLEEP_MAX | atoi) }}{{ end }}
@@ -46,11 +51,10 @@
 {{- if index . "KB_PROM_ENDPOINT" }}{{ $promEndpoint = .KB_PROM_ENDPOINT }}{{ end }}
 {{- if index . "KB_PROM_TOKEN" }}{{ $promToken = .KB_PROM_TOKEN }}{{ end }}
 
-{{- $resourceKind := ternary "StatefulSet" "Deployment" (eq $useStatefulSet "true") }}
 ---
 global:
   gc: false
-  deletionStrategy: {{ if eq $podWait "true" }}gvr{{ else }}default{{ end }}
+  deletionStrategy: default
   functionTemplates:
     - templates/pvc-scale/helpers.tpl
 
@@ -73,6 +77,7 @@ jobs:
     namespacedIterations: false
     namespace: kube-burner-config
     verifyObjects: true
+    cleanup: true                      # clean up the old namespaces from previous execution
     objects:
       - objectTemplate: templates/pvc-scale/configmap.yaml
         runOnce: true
@@ -84,13 +89,13 @@ jobs:
           maxWaitTimeout: {{ $maxWaitTimeout }}
           podWait: {{ $podWait }}
           deleteResources: {{ $deleteResources }}
-          useStatefulSet: {{ $useStatefulSet }}
+          workloadType: {{ $workloadType }}
           containerImage: {{ $containerImage }}
           deploymentPerNamespace: {{ $deploymentPerNamespace }}
           pvcPerDeployment: {{ $pvcPerDeployment }}
           storageClass: {{ $storageClass }}
           pvcSize: {{ $pvcSize }}
-          writePVC: {{ $writePVC }}
+          ioWritePVC: {{ $ioWritePVC }}
           ioSizeBytes: {{ $ioSizeBytes }}
           ioSleepMin: {{ $ioSleepMin }}
           ioSleepMax: {{ $ioSleepMax }}
@@ -106,7 +111,7 @@ jobs:
       - name: pvcLatency
     jobIterations: {{ $numberOfNamespaces }}
     jobType: create
-    preLoadImages: true
+    preLoadImages: {{ $preLoadImages }}
     qps: {{ $qps }}
     burst: {{ $burst }}
     namespacedIterations: true
@@ -123,35 +128,26 @@ jobs:
       delay: 1s
       cycles: 99999999
 {{- end }}
-    cleanup: false                      # do not clean up the resources, the config has jobs to do that
+    cleanup: true                      # clean up the old namespaces from previous execution
     jobPause: 1s
     objects:
-{{- if eq $resourceKind "StatefulSet" }}
-      - objectTemplate: templates/pvc-scale/service.yaml
-        replicas: {{ $deploymentPerNamespace }}
-      - objectTemplate: templates/pvc-scale/stateful-set.yaml
+      - objectTemplate: templates/pvc-scale/{{ lower $workloadType }}.yaml
         replicas: {{ $deploymentPerNamespace }}
         inputVars:
           containerImage: {{ $containerImage }}
-          isStatefulSet: true
+          isStatefulSet: {{ if eq $workloadType "StatefulSet" }}true{{ else }}false{{ end }}
           pvcPerDeployment: {{ $pvcPerDeployment }}
           storageClass: {{ $storageClass }}
           pvcSize: {{ $pvcSize }}
-          writePVC: "{{ $writePVC }}"
+          ioWritePVC: "{{ $ioWritePVC }}"
           ioSizeBytes: {{ $ioSizeBytes }}
           ioSleepMin: {{ $ioSleepMin }}
           ioSleepMax: {{ $ioSleepMax }}
-{{- else }}
-      - objectTemplate: templates/pvc-scale/deployment.yaml
+{{- if eq $workloadType "StatefulSet" }}
+      - objectTemplate: templates/pvc-scale/service.yaml
         replicas: {{ $deploymentPerNamespace }}
-        inputVars:
-          containerImage: {{ $containerImage }}
-          isStatefulSet: false
-          pvcPerDeployment: {{ $pvcPerDeployment }}
-          writePVC: "{{ $writePVC }}"
-          ioSizeBytes: {{ $ioSizeBytes }}
-          ioSleepMin: {{ $ioSleepMin }}
-          ioSleepMax: {{ $ioSleepMax }}
+{{- end }}
+{{- if or (eq $workloadType "Deployment") (eq $workloadType "Pod") }}
 {{- range $i, $val := until $pvcPerDeployment }}
       - objectTemplate: templates/pvc-scale/persistent-volume-claim.yaml
         replicas: {{ $deploymentPerNamespace }}
@@ -164,9 +160,6 @@ jobs:
 
 {{- if eq $deleteResources "true" }}
   - name: delete-namespace
-    measurements:
-      - name: podLatency
-      - name: pvcLatency
     jobIterations: 1
     jobType: delete
     qps: {{ $qps }}

@@ -1,0 +1,10 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: zz-helios-{{ .Replica }}
+  labels:
+    test: kube-burner
+spec:
+{{ template "podSpec" (dict "containerImage" .containerImage "isStatefulSet" .isStatefulSet "replica" .Replica "pvcPerDeployment" .pvcPerDeployment "ioWritePVC" .ioWritePVC "ioSizeBytes" .ioSizeBytes "ioSleepMin" .ioSleepMin "ioSleepMax" .ioSleepMax "indent" 4) }}
+...

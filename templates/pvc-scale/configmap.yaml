@@ -2,6 +2,8 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: kube-burner-config
+  labels:
+    test: kube-burner
 data:
   config: |
     KB_BASE_NAMESPACE: {{ .baseNamespace }}
@@ -11,13 +13,13 @@ data:
     KB_MAX_WAIT_TIMEOUT: {{ .maxWaitTimeout }}
     KB_POD_WAIT: {{ .podWait }}
     KB_DELETE_RESOURCES: {{ .deleteResources }}
-    KB_USE_STATEFUL_SET: {{ .useStatefulSet }}
+    KB_WORKLOAD_TYPE: {{ .workloadType }}
     KB_CONTAINER_IMAGE: {{ .containerImage }}
     KB_DEPLOYMENT_PER_NS: {{ .deploymentPerNamespace }}
     KB_PVC_PER_DEPLOYMENT: {{ .pvcPerDeployment }}
     KB_STORAGE_CLASS: {{ .storageClass }}
     KB_PVC_SIZE: {{ .pvcSize }}
-    KB_WRITE_PVC: {{ .writePVC }}
+    KB_IO_WRITE_PVC: {{ .ioWritePVC }}
     KB_IO_SIZE_BYTES: {{ .ioSizeBytes }}
     KB_IO_SLEEP_MIN: {{ .ioSleepMin }}
     KB_IO_SLEEP_MAX: {{ .ioSleepMax }}
@@ -25,4 +27,4 @@ data:
     KB_CHURN_PERCENT: {{ .churnPercent }}
     KB_CHURN_DURATION: {{ .churnDuration }}
     KB_PROM_ENDPOINT: {{ .promEndpoint }}
-    KB_PROM_TOKEN: {{ .promToken }}
+    KB_PROM_TOKEN: {{ if eq .promToken "<none>" }}<none>{{ else }}###-redacted-###{{ end }}

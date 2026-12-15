@@ -15,5 +15,5 @@ spec:
       labels:
         app: zz-helios-{{ .Replica }}
     spec:
-{{ template "podSpec" (dict "containerImage" .containerImage "isStatefulSet" .isStatefulSet "replica" .Replica "pvcPerDeployment" .pvcPerDeployment "writePVC" .writePVC "ioSizeBytes" .ioSizeBytes "ioSleepMin" .ioSleepMin "ioSleepMax" .ioSleepMax "indent" 6) }}
+{{ template "podSpec" (dict "containerImage" .containerImage "isStatefulSet" .isStatefulSet "replica" .Replica "pvcPerDeployment" .pvcPerDeployment "ioWritePVC" .ioWritePVC "ioSizeBytes" .ioSizeBytes "ioSleepMin" .ioSleepMin "ioSleepMax" .ioSleepMax "indent" 6) }}
 ...
