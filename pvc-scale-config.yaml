@@ -31,7 +31,7 @@
 {{- if index . "KB_MAX_WAIT_TIMEOUT" }}{{ $maxWaitTimeout = .KB_MAX_WAIT_TIMEOUT }}{{ end }}
 {{- if index . "KB_POD_WAIT" }}{{ $podWait = .KB_POD_WAIT }}{{ end }}
 {{- if index . "KB_DELETE_RESOURCES" }}{{ $deleteResources = .KB_DELETE_RESOURCES }}{{ end }}
-{{- if index . "KB_PRE_LOAD_IMAGES" }}{{ $preLoadImages = conv.ToBool .KB_PRE_LOAD_IMAGES }}{{ end }}
+{{- if index . "KB_PRE_LOAD_IMAGES" }}{{ $preLoadImages = .KB_PRE_LOAD_IMAGES }}{{ end }}
 {{- if index . "KB_WORKLOAD_TYPE" }}
   {{- $v := .KB_WORKLOAD_TYPE }}
   {{- if and (ne $v "") (or (eq $v "StatefulSet") (eq $v "Deployment") (eq $v "Pod")) }}{{ $workloadType = $v }}{{ end }}
