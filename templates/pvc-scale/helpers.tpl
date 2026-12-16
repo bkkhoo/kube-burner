@@ -99,13 +99,14 @@ containers:
         cpu: 100m
         memory: 128Mi
     securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      runAsNonRoot: true
       seccompProfile:
         type: RuntimeDefault
-      allowPrivilegeEscalation: false
       capabilities:
         drop:
           - ALL
-      readOnlyRootFilesystem: true
     command:
       - /bin/sh
       - -c

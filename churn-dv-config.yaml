@@ -30,7 +30,7 @@ metricsEndpoints:
     endpoint: {{ $promEndpoint }}
     token: {{ $promToken }}
     metrics:
-      - metrics.yaml
+      - metrics/vm-load.yaml
 {{ end }}
 
 jobs:

@@ -14,9 +14,9 @@ The test executes up to three sequential jobs controlled via `KB_*` environment 
 
 * Records the active test parameters (namespace count, QPS, PVC size, I/O settings, churn configuration, etc.) into a `kube-burner-config` ConfigMap in the `kube-burner-config` namespace.
 * Deploys StatefulSets (with `volumeClaimTemplates` and headless Services), or Deployments/Pods paired with standalone PVCs.
-** Pre-loads the workload's container images.
+** Optionally, pre-loads the workload's container images.
 ** Optionally (`KB_IO_WRITE_PVC=true`), each workload writes a dummy file of a specified byte size at random intervals to each PVC.
-** Optionally (`KB_CHURN=true`), continuously deletes and recreates a percentage of namespaces (`KB_CHURN_PERCENT`) over a set duration (`KB_CHURN_DURATION`) to test storage lifecycle stability.
+** Optionally (`KB_CHURN=true` and `KB_BATCH_MODE=false`), continuously deletes and recreates a percentage of namespaces (`KB_CHURN_PERCENT`) over a set duration (`KB_CHURN_DURATION`) to test storage lifecycle stability.
 * Optionally (`KB_DELETE_RESOURCES=true`), deletes all workload namespaces created and waits for full resource cleanup.
 
 *Metrics & Observability:*
@@ -60,17 +60,17 @@ Set the following environment variables to affect how `kube-burner` deploys the 
 | 200
 | Maximum burst for throttle.
 
+| `KB_BATCH_MODE`
+| no
+| false
+a|
+* true — Blocks each namespace iteration until all workloads and PVCs are `Ready` before proceeding.
+* false — Creates all resources at the configured QPS/burst, then waits for PVCs and workloads to become `Bound`/`Ready`.
+
 | `KB_MAX_WAIT_TIMEOUT`
 | no
 | 60m
 | Workload and PVC deployment wait time (h, m, s).
-
-| `KB_POD_WAIT`
-| no
-| true
-a|
-* true — Blocks each namespace iteration until all workloads and PVCs are `Ready` before proceeding.
-* false — Creates all resources at the configured QPS/burst, then waits for PVCs and workloads to become `Bound`/`Ready`.
 
 | `KB_DELETE_RESOURCES`
 | no
@@ -122,9 +122,13 @@ a|
 | 1048576
 | Size in bytes written to each PVC volumes when `KB_IO_WRITE_PVC=true`. `KB_IO_SIZE_BYTES` must be smaller than `KB_PVC_SIZE`.
 
-| `KB_IO_SLEEP_MIN` `KB_IO_SLEEP_MAX`
+a| `KB_IO_SLEEP_MIN`
+ +
+`KB_IO_SLEEP_MAX`
 | no
-| 80, 120
+a| 60
+ +
+ 120
 | When `KB_IO_WRITE_PVC=true`, the pod writes files of `KB_IO_SIZE_BYTES` every `KB_IO_SLEEP_MIN`-`KB_IO_SLEEP_MAX` seconds.
 
 | `KB_CHURN`
@@ -150,9 +154,9 @@ a|
 
 [IMPORTANT]
 ====
-* `KB_POD_WAIT=true`: Serialized/trickle stress. Effectively throttles the benchmark to the speed of a single namespace's PVC provisioning time, ignoring the QPS setting.
+* `KB_BATCH_MODE=true`: Serialized/trickle stress. Effectively throttles the benchmark to the speed of a single namespace's PVC provisioning time, ignoring the QPS setting.
 
-* `KB_POD_WAIT=false`: High concurrency/burst stress. Tests how the API server, scheduler, CSI provisioner, and node attachers handle simultaneous load.
+* `KB_BATCH_MODE=false`: High concurrency/burst stress. Tests how the API server, scheduler, CSI provisioner, and node attachers handle simultaneous load.
 ====
 
 === Optionally, Set Environment Variables
@@ -169,16 +173,23 @@ export KB_DEPLOYMENT_PER_NS=1
 export KB_PVC_PER_DEPLOYMENT=2
 export KB_IO_WRITE_PVC=true
 
-# export KB_PROM_ENDPOINT="https://$(oc -n openshift-monitoring get route prometheus-k8s -o jsonpath='{.spec.host}')"
-# export KB_PROM_TOKEN=$(oc whoami --show-token)
+export KB_PROM_ENDPOINT="https://$(oc -n openshift-monitoring get route prometheus-k8s -o jsonpath='{.spec.host}')"
+export KB_PROM_TOKEN=$(oc whoami --show-token)
 ----
 
 === Launch Scale Test
 
 [source,bash]
 ----
+export | grep KB_
+
 time kube-burner init --skip-log-file --config pvc-scale-config.yaml
 ----
+
+[IMPORTANT]
+====
+Kube-burner connects to the cluster using existing settings (KUBECONFIG environment variable, $HOME/.kube/config, or in-cluster config when running inside a pod); ensure the session has the required privileges and that the token does not expire while kube-burner is running.
+====
 
 === Optionally, Remove Resources Created by Test
 

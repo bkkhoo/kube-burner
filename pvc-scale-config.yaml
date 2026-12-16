@@ -3,8 +3,8 @@
 {{- $numberOfNamespaces := 50 }}
 {{- $qps := 200 }}
 {{- $burst := 200 }}
+{{- $batchMode := "false" }}
 {{- $maxWaitTimeout := "60m" }}
-{{- $podWait := "true" }}
 {{- $deleteResources := "true" }}
 {{- $workloadType := "StatefulSet" }}
 {{- $containerImage := "registry.redhat.io/ubi10/ubi-minimal:10.3" }}
@@ -15,7 +15,7 @@
 {{- $pvcSize := "10Mi" }}
 {{- $ioWritePVC := "false" }}
 {{- $ioSizeBytes := 1048576 }}
-{{- $ioSleepMin := 80 }}
+{{- $ioSleepMin := 60 }}
 {{- $ioSleepMax := 120 }}
 {{- $churn := "false" }}
 {{- $churnPercent := 50 }}
@@ -28,8 +28,8 @@
 {{- if index . "KB_NUM_NAMESPACES" }}{{ $numberOfNamespaces = (.KB_NUM_NAMESPACES | atoi) }}{{ end }}
 {{- if index . "KB_QPS" }}{{ $qps = (.KB_QPS | atoi) }}{{ end }}
 {{- if index . "KB_BURST" }}{{ $burst = (.KB_BURST | atoi) }}{{ end }}
+{{- if index . "KB_BATCH_MODE" }}{{ $batchMode = .KB_BATCH_MODE }}{{ end }}
 {{- if index . "KB_MAX_WAIT_TIMEOUT" }}{{ $maxWaitTimeout = .KB_MAX_WAIT_TIMEOUT }}{{ end }}
-{{- if index . "KB_POD_WAIT" }}{{ $podWait = .KB_POD_WAIT }}{{ end }}
 {{- if index . "KB_DELETE_RESOURCES" }}{{ $deleteResources = .KB_DELETE_RESOURCES }}{{ end }}
 {{- if index . "KB_PRE_LOAD_IMAGES" }}{{ $preLoadImages = .KB_PRE_LOAD_IMAGES }}{{ end }}
 {{- if index . "KB_WORKLOAD_TYPE" }}
@@ -65,7 +65,7 @@ metricsEndpoints:
     endpoint: {{ $promEndpoint }}
     token: {{ $promToken }}
     metrics:
-      - pvc-scale-metrics.yaml
+      - metrics/pvc-scale.yaml
 {{- end }}
 
 jobs:
@@ -86,8 +86,8 @@ jobs:
           numberOfNamespaces: {{ $numberOfNamespaces }}
           qps: {{ $qps }}
           burst: {{ $burst }}
+          batchMode: {{ $batchMode }}
           maxWaitTimeout: {{ $maxWaitTimeout }}
-          podWait: {{ $podWait }}
           deleteResources: {{ $deleteResources }}
           workloadType: {{ $workloadType }}
           containerImage: {{ $containerImage }}
@@ -105,22 +105,35 @@ jobs:
           promEndpoint: {{ $promEndpoint }}
           promToken: {{ $promToken }}
 
-  - name: create-resources
+# this implementation forces batch mode: deploying resources one namespace iteration at a time
+# this implementation does what the documentation says 'podWait: true' is supposed to do, but it's not working as expected
+# churning doesn't make sense in batch mode, since the job is split into multiple jobs (one per namespace)
+{{- $loops := 1 }}
+{{- $jobIterations := 1 }}
+{{- if eq $batchMode "true" }}
+  {{- $jobIterations = 1 }}
+  {{- $loops = $numberOfNamespaces }}
+{{- else }}
+  {{- $jobIterations = $numberOfNamespaces }}
+  {{- $loops = 1 }}
+{{- end }}
+{{- range $i, $v := until $loops }}
+  - name: {{ if eq $batchMode "true" }}{{ printf "create-resources-%d" $i }}{{ else }}create-resources{{ end }}
     measurements:
       - name: podLatency
       - name: pvcLatency
-    jobIterations: {{ $numberOfNamespaces }}
+    jobIterations: {{ $jobIterations }}
     jobType: create
     preLoadImages: {{ $preLoadImages }}
     qps: {{ $qps }}
     burst: {{ $burst }}
-    namespacedIterations: true
-    namespace: {{ $baseNamespace }}
+    namespacedIterations: {{ if eq $batchMode "true" }}false{{ else }}true{{ end }}
+    namespace: {{ if eq $batchMode "true" }}{{ printf "%s-%d" $baseNamespace $i }}{{ else }}{{ $baseNamespace }}{{ end }}
     verifyObjects: true
     waitWhenFinished: true              # wait for workload to be running/completed before moving to next job
-    podWait: {{ $podWait }}
+    podWait: true
     maxWaitTimeout: {{ $maxWaitTimeout }}
-{{ if eq $churn "true" }}
+{{ if and (eq $churn "true") (ne $batchMode "true") }}
     churnConfig:
       mode: namespaces
       percent: {{ $churnPercent }}
@@ -129,7 +142,7 @@ jobs:
       cycles: 99999999
 {{- end }}
     cleanup: true                      # clean up the old namespaces from previous execution
-    jobPause: 1s
+    jobPause: 0s
     objects:
       - objectTemplate: templates/pvc-scale/{{ lower $workloadType }}.yaml
         replicas: {{ $deploymentPerNamespace }}
@@ -157,6 +170,7 @@ jobs:
           index: {{ $val }}
 {{- end }}
 {{- end }}
+{{- end }}
 
 {{- if eq $deleteResources "true" }}
   - name: delete-namespace
@@ -168,6 +182,8 @@ jobs:
     objects:
       - apiVersion: v1
         kind: Namespace
-        labelSelector: { kube-burner.io/job: create-resources }
+        labelSelector:
+          kube-burner.io/uuid: {{ .UUID }}
 {{- end }}
+
 ...

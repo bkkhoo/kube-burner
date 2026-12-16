@@ -39,7 +39,7 @@ metricsEndpoints:
     endpoint: {{ $promEndpoint }}
     token: {{ $promToken }}
     metrics:
-      - openshift-scale-metrics.yaml
+      - metrics/openshift-scale.yaml
 {{ end }}
 
 jobs:

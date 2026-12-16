@@ -10,8 +10,8 @@ data:
     KB_NUM_NAMESPACES: {{ .numberOfNamespaces }}
     KB_QPS: {{ .qps }}
     KB_BURST: {{ .burst }}
+    KB_BATCH_MODE: {{ .batchMode }}
     KB_MAX_WAIT_TIMEOUT: {{ .maxWaitTimeout }}
-    KB_POD_WAIT: {{ .podWait }}
     KB_DELETE_RESOURCES: {{ .deleteResources }}
     KB_WORKLOAD_TYPE: {{ .workloadType }}
     KB_CONTAINER_IMAGE: {{ .containerImage }}
