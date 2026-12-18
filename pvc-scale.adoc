@@ -14,7 +14,6 @@ The test executes up to three sequential jobs controlled via `KB_*` environment 
 
 * Records the active test parameters (namespace count, QPS, PVC size, I/O settings, churn configuration, etc.) into a `kube-burner-config` ConfigMap in the `kube-burner-config` namespace.
 * Deploys StatefulSets (with `volumeClaimTemplates` and headless Services), or Deployments/Pods paired with standalone PVCs.
-** Optionally, pre-loads the workload's container images.
 ** Optionally (`KB_IO_WRITE_PVC=true`), each workload writes a dummy file of a specified byte size at random intervals to each PVC.
 ** Optionally (`KB_CHURN=true` and `KB_BATCH_MODE=false`), continuously deletes and recreates a percentage of namespaces (`KB_CHURN_PERCENT`) over a set duration (`KB_CHURN_DURATION`) to test storage lifecycle stability.
 * Optionally (`KB_DELETE_RESOURCES=true`), deletes all workload namespaces created and waits for full resource cleanup.
