@@ -137,7 +137,7 @@ jobs:
       percent: {{ $churnPercent }}
       duration: {{ $churnDuration }}
       delay: 1s
-      cycles: 99999999
+      cycles: 99999999                 # determine by duration, don't care have many cycles
 {{- end }}
     cleanup: true                      # clean up the old namespaces from previous execution
     jobPause: 0s

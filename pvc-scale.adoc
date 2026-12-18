@@ -149,8 +149,8 @@ a| 60
 [IMPORTANT]
 ====
 * `KB_BATCH_MODE=true`: Serialized/trickle stress. Effectively throttles the benchmark to the speed of a single namespace's PVC provisioning time, ignoring the QPS setting.
-
 * `KB_BATCH_MODE=false`: High concurrency/burst stress. Tests how the API server, scheduler, CSI provisioner, and node attachers handle simultaneous load.
+* `KB_BATCH_MODE=true` and `KB_CHURN=true` are incompatible, churning config is removed for batch mode.
 ====
 
 === Optionally, Set Environment Variables
