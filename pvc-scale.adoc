@@ -77,11 +77,6 @@ a|
 | true
 | Control whether to delete the resources created.
 
-| `KB_PRE_LOAD_IMAGES`
-| no
-| true
-| Enable or disable deployment of a DaemonSet to pre-pull all job images onto the Nodes.
-
 | `KB_WORKLOAD_TYPE`
 | no
 | StatefulSet
@@ -188,7 +183,8 @@ time kube-burner init --skip-log-file --config pvc-scale-config.yaml
 
 [IMPORTANT]
 ====
-Kube-burner connects to the cluster using existing settings (KUBECONFIG environment variable, $HOME/.kube/config, or in-cluster config when running inside a pod); ensure the session has the required privileges and that the token does not expire while kube-burner is running.
+* Kube-burner connects to the cluster using existing settings (KUBECONFIG environment variable, $HOME/.kube/config, or in-cluster config when running inside a pod); ensure the session has the required privileges and that the token does not expire while kube-burner is running.
+* To ensure the kube-burner run measures only cluster scheduling and API performance (not image download speed), launch a preliminary test run that deploys pods to all worker nodes to preload images.
 ====
 
 === Optionally, Remove Resources Created by Test

@@ -8,7 +8,6 @@
 {{- $deleteResources := "true" }}
 {{- $workloadType := "StatefulSet" }}
 {{- $containerImage := "registry.redhat.io/ubi10/ubi-minimal:10.3" }}
-{{- $preLoadImages := true }}
 {{- $deploymentPerNamespace := 5 }}
 {{- $pvcPerDeployment := 5 }}
 {{- $storageClass := "<none>" }}
@@ -31,7 +30,6 @@
 {{- if index . "KB_BATCH_MODE" }}{{ $batchMode = .KB_BATCH_MODE }}{{ end }}
 {{- if index . "KB_MAX_WAIT_TIMEOUT" }}{{ $maxWaitTimeout = .KB_MAX_WAIT_TIMEOUT }}{{ end }}
 {{- if index . "KB_DELETE_RESOURCES" }}{{ $deleteResources = .KB_DELETE_RESOURCES }}{{ end }}
-{{- if index . "KB_PRE_LOAD_IMAGES" }}{{ $preLoadImages = .KB_PRE_LOAD_IMAGES }}{{ end }}
 {{- if index . "KB_WORKLOAD_TYPE" }}
   {{- $v := .KB_WORKLOAD_TYPE }}
   {{- if and (ne $v "") (or (eq $v "StatefulSet") (eq $v "Deployment") (eq $v "Pod")) }}{{ $workloadType = $v }}{{ end }}
@@ -75,7 +73,7 @@ jobs:
     qps: {{ $qps }}
     burst: {{ $burst }}
     namespacedIterations: false
-    namespace: kube-burner-config
+    namespace: pvc-scale-config
     verifyObjects: true
     cleanup: true                      # clean up the old namespaces from previous execution
     objects:
@@ -124,7 +122,7 @@ jobs:
       - name: pvcLatency
     jobIterations: {{ $jobIterations }}
     jobType: create
-    preLoadImages: {{ $preLoadImages }}
+    preLoadImages: false
     qps: {{ $qps }}
     burst: {{ $burst }}
     namespacedIterations: {{ if eq $batchMode "true" }}false{{ else }}true{{ end }}
